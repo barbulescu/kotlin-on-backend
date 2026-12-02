@@ -16,3 +16,8 @@ PDF export: open `slides.html?print-pdf` in Chrome and print to PDF.
 
 Slides are Markdown inside `<script type="text/template">` blocks; slides are separated by `---`,
 speaker notes start with `Note:`.
+
+The favicon is Kodee, the Kotlin mascot, from the official
+[Kotlin brand assets](https://kotlinlang.org/docs/kotlin-brand-assets.html#kotlin-mascot)
+("petite" variant, unmodified), used under the
+[Kotlin mascot guidelines](https://resources.jetbrains.com/storage/products/kotlin/docs/Kotlin_Mascot_Guidelines.pdf).
