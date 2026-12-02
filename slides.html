@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kotlin on the Backend</title>
+
+<link rel="stylesheet" href="vendor/reveal.js-6.0.2/reset.css" />
+<link rel="stylesheet" href="vendor/reveal.js-6.0.2/reveal.css" />
+<link rel="stylesheet" href="vendor/reveal.js-6.0.2/theme/white.css" />
+<link rel="stylesheet" href="vendor/reveal.js-6.0.2/plugin/highlight/monokai.css" />
+
+<style>
+  :root { --kotlin: #7f52ff; }
+  .reveal h1, .reveal h2 { text-transform: none; }
+  .reveal h1 { color: var(--kotlin); }
+  .reveal pre { width: 100%; font-size: 0.5em; box-shadow: none; }
+  .reveal pre code { max-height: 560px; border-radius: 8px; padding: 16px; }
+  .reveal ul { display: block; }
+  .reveal li { margin: 0.35em 0; }
+  .reveal table { font-size: 0.6em; }
+  .reveal blockquote { font-size: 0.8em; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
+  .cols pre { font-size: 0.45em; }
+  .small { font-size: 0.65em; }
+  .muted { opacity: 0.65; }
+  .flow { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 0.55em; margin: 24px 0; }
+  .flow span { border: 2px solid var(--kotlin); border-radius: 8px; padding: 8px 14px; }
+  .flow b { color: var(--kotlin); }
+</style>
+</head>
+<body>
+<div class="reveal">
+<div class="slides">
+
+<section data-markdown data-separator="^---$">
+<script type="text/template">
+# Kotlin on the Backend
+
+Spring Boot, the Kotlin way
+
+<p class="muted small">Marius Barbulescu</p>
+
+Note:
+~0:30. Quick intro: who I am, why I care about this topic.
+
+---
+
+## Agenda
+
+- Why Kotlin for Spring Boot? <!-- .element: class="fragment" -->
+- Setup: what the Kotlin plugins actually do <!-- .element: class="fragment" -->
+- Language features that pay off on day one <!-- .element: class="fragment" -->
+- Coroutines in Spring <!-- .element: class="fragment" -->
+- Testing <!-- .element: class="fragment" -->
+- Pitfalls & migration strategy <!-- .element: class="fragment" -->
+
+Note:
+~0:30. Set expectations: practical, code-heavy, no theory deep-dives.
+
+---
+
+## Why Kotlin?
+
+<div class="cols">
+<div>
+
+- **Null safety** in the type system <!-- .element: class="fragment" -->
+- **Concise**: data classes, default args, no Lombok <!-- .element: class="fragment" -->
+- **100% Java interop**: same JVM, same libraries <!-- .element: class="fragment" -->
+- **First-class in Spring** since Framework 5 <!-- .element: class="fragment" -->
+- Coroutines for async without callback hell <!-- .element: class="fragment" -->
+
+</div>
+<div class="fragment">
+
+> "Kotlin is a first-class language for Spring"
+>
+> — Spring Framework reference docs
+
+<p class="small">Spring Boot 4 / Spring Framework 7 build on <b>Kotlin 2.x</b> and <b>JSpecify</b> null-safety annotations.</p>
+
+</div>
+</div>
+
+Note:
+~1:30. Emphasise interop: this is not a rewrite decision, it's an incremental one.
+
+---
+
+## Setup: start.spring.io
+
+```kotlin [|2-4|8-11|13-17]
+plugins {
+    kotlin("jvm") version "2.2.21"
+    kotlin("plugin.spring") version "2.2.21"   // all-open for Spring annotations
+    kotlin("plugin.jpa") version "2.2.21"      // no-arg constructors for entities
+    id("org.springframework.boot") version "4.0.0"
+}
+
+dependencies {
+    implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
+    implementation("org.jetbrains.kotlin:kotlin-reflect")
+}
+
+kotlin {
+    compilerOptions {
+        freeCompilerArgs.addAll("-Xjsr305=strict")
+    }
+}
+```
+
+Note:
+~1:30. Kotlin classes are final by default; Spring needs proxies -> all-open plugin.
+JPA needs no-arg constructors -> no-arg plugin.
+Check versions against start.spring.io before presenting.
+
+---
+
+## Data classes: goodbye Lombok
+
+<div class="cols">
+<div>
+
+```java
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+public class CustomerDto {
+    private Long id;
+    private String name;
+    private String email;
+}
+```
+
+</div>
+<div>
+
+```kotlin
+data class CustomerDto(
+    val id: Long,
+    val name: String,
+    val email: String? = null,
+)
+```
+
+</div>
+</div>
+
+- `equals` / `hashCode` / `toString` / `copy()` for free <!-- .element: class="fragment" -->
+- Immutability by default (`val`) <!-- .element: class="fragment" -->
+- Nullability is **explicit** in the type <!-- .element: class="fragment" -->
+
+Note:
+~1:00. Java records closed the gap somewhat, but defaults + named args + copy() still win.
+</script>
+</section>
+
+<!-- Null safety: three slides that auto-animate the same code block -->
+<section data-auto-animate>
+<h2>Null safety meets Spring</h2>
+<pre data-id="nullsafe"><code class="kotlin" data-trim data-line-numbers>
+@GetMapping("/customers/{id}")
+fun find(@PathVariable id: Long): CustomerDto {
+    val customer = repository.findById(id)  // Optional&lt;Customer&gt;
+    return customer.get().toDto()           // 💥 NoSuchElementException
+}
+</code></pre>
+<aside class="notes">~1:30 for the three null-safety slides. Start with the classic Java-style mistake.</aside>
+</section>
+
+<section data-auto-animate>
+<h2>Null safety meets Spring</h2>
+<pre data-id="nullsafe"><code class="kotlin" data-trim data-line-numbers>
+@GetMapping("/customers/{id}")
+fun find(@PathVariable id: Long): CustomerDto? =
+    repository.findByIdOrNull(id)?.toDto()
+</code></pre>
+<aside class="notes">findByIdOrNull is a Spring Data Kotlin extension.</aside>
+</section>
+
+<section data-auto-animate>
+<h2>Null safety meets Spring</h2>
+<pre data-id="nullsafe"><code class="kotlin" data-trim data-line-numbers>
+@GetMapping("/customers/{id}")
+fun find(@PathVariable id: Long): ResponseEntity&lt;CustomerDto&gt; =
+    repository.findByIdOrNull(id)
+        ?.let { ResponseEntity.ok(it.toDto()) }
+        ?: ResponseEntity.notFound().build()
+</code></pre>
+<p class="fragment small"><code>@RequestParam name: String?</code> → optional parameter. <code>String</code> → required. No annotation attributes needed.</p>
+<aside class="notes">Spring infers required/optional from Kotlin nullability.</aside>
+</section>
+
+<section data-markdown data-separator="^---$">
+<script type="text/template">
+## Extension functions
+
+```kotlin
+fun Customer.toDto() = CustomerDto(
+    id = requireNotNull(id),
+    name = name,
+    email = email,
+)
+
+fun String.toSlug() = lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+```
+
+- Mappers without `CustomerMapper` classes <!-- .element: class="fragment" -->
+- Spring ships many: `findByIdOrNull`, `getForObject<T>()`, `bodyToMono<T>()` <!-- .element: class="fragment" -->
+- Keep them **close to where they're used**, not in a giant `Extensions.kt` <!-- .element: class="fragment" -->
+
+Note:
+~1:00.
+
+---
+
+## Type-safe configuration
+
+```kotlin
+@ConfigurationProperties("app.payments")
+data class PaymentProperties(
+    val baseUrl: URI,
+    val timeout: Duration = Duration.ofSeconds(5),
+    val retries: Int = 3,
+    val apiKey: String,
+)
+```
+
+```yaml
+app:
+  payments:
+    base-url: https://api.example.com
+    api-key: ${PAYMENTS_API_KEY}
+```
+
+Constructor binding + immutable + defaults. Missing `api-key` → **fails at startup**, not at 3 a.m. <!-- .element: class="fragment small" -->
+
+Note:
+~1:00. Enable with @ConfigurationPropertiesScan.
+
+---
+
+## Kotlin DSLs in Spring
+
+<div class="cols">
+<div>
+
+**Functional routing**
+
+```kotlin
+@Bean
+fun routes(handler: CustomerHandler) = coRouter {
+    "/api/customers".nest {
+        GET("", handler::list)
+        GET("/{id}", handler::find)
+        POST("", handler::create)
+    }
+}
+```
+
+</div>
+<div>
+
+**Security**
+
+```kotlin
+@Bean
+fun filterChain(http: HttpSecurity): SecurityFilterChain {
+    http {
+        authorizeHttpRequests {
+            authorize("/actuator/health", permitAll)
+            authorize(anyRequest, authenticated)
+        }
+        oauth2ResourceServer { jwt { } }
+    }
+    return http.build()
+}
+```
+
+</div>
+</div>
+
+Note:
+~1:30. Also: MockMvc DSL, bean registration DSL (BeanRegistrarDsl in Spring 7).
+
+---
+
+## Coroutines: async that reads like sync
+
+```kotlin [|1-2|3-4|5|]
+@GetMapping("/customers/{id}/overview")
+suspend fun overview(@PathVariable id: Long): Overview = coroutineScope {
+    val customer = async { customerClient.fetch(id) }
+    val orders   = async { orderClient.recent(id) }
+    Overview(customer.await(), orders.await())
+}
+```
+
+- `suspend` controllers work in **WebFlux** and **Spring MVC** <!-- .element: class="fragment" -->
+- `Flow<T>` for streaming responses <!-- .element: class="fragment" -->
+- Structured concurrency: if one call fails, the other is cancelled <!-- .element: class="fragment" -->
+
+Note:
+~2:00. Mention virtual threads (Java 21+) as the alternative for blocking stacks.
+Coroutines still win for structured concurrency and parallel decomposition.
+
+---
+
+## Coroutines vs virtual threads
+
+| | Coroutines | Virtual threads |
+|---|---|---|
+| Code style | `suspend`, `async`/`await` | Plain blocking code |
+| Structured concurrency | ✅ built in | 🧪 preview API in Java |
+| Works with JDBC / blocking libs | needs `Dispatchers.IO` | ✅ transparently |
+| Cancellation | ✅ cooperative | limited |
+| Best for | Reactive stacks, fan-out calls | Classic MVC + JDBC apps |
+
+They're not rivals: **coroutines can run on virtual threads.** <!-- .element: class="fragment" -->
+
+Note:
+~1:30.
+
+---
+
+## Testing
+
+```kotlin
+@WebMvcTest(CustomerController::class)
+class CustomerControllerTest(@Autowired val mockMvc: MockMvc) {
+
+    @MockkBean lateinit var repository: CustomerRepository
+
+    @Test
+    fun `returns 404 when customer does not exist`() {
+        every { repository.findByIdOrNull(42) } returns null
+
+        mockMvc.get("/customers/42")
+            .andExpect { status { isNotFound() } }
+    }
+}
+```
+
+- Backtick names → readable test reports <!-- .element: class="fragment" -->
+- **MockK** (+ `springmockk`) instead of Mockito: handles `final`, objects, coroutines <!-- .element: class="fragment" -->
+- Constructor injection in tests via `@Autowired` params <!-- .element: class="fragment" -->
+
+Note:
+~1:30.
+
+---
+
+## Pitfalls
+
+- **JPA entities ≠ data classes**: `equals`/`hashCode` over lazy relations, mutable IDs. Use regular classes. <!-- .element: class="fragment" -->
+- **Forgot `plugin.spring`?** → "class is final, cannot be proxied" <!-- .element: class="fragment" -->
+- **Platform types** (`String!`) from Java APIs bypass null-safety <!-- .element: class="fragment" -->
+- `lateinit` abuse: prefer constructor injection <!-- .element: class="fragment" -->
+- Build times: KAPT is slow → use **KSP** where possible <!-- .element: class="fragment" -->
+- Team ramp-up: idiomatic Kotlin ≠ Java with fewer semicolons <!-- .element: class="fragment" -->
+
+Note:
+~2:00. This is where the real-world experience goes. Add a war story if you have one.
+
+---
+
+## Migration strategy
+
+<div class="flow">
+<span>Tests in Kotlin</span><b>→</b><span>New code in Kotlin</span><b>→</b><span>DTOs &amp; config</span><b>→</b><span>Services</span><b>→</b><span>Convert on touch</span>
+</div>
+
+- Java and Kotlin live in the **same module** <!-- .element: class="fragment" -->
+- Start with tests: low risk, high learning <!-- .element: class="fragment" -->
+- IntelliJ's Java → Kotlin converter is a *starting point*, not the end result <!-- .element: class="fragment" -->
+- Agree on a style guide early (ktlint / detekt) <!-- .element: class="fragment" -->
+
+Note:
+~1:30.
+
+---
+
+# Takeaways
+
+**Kotlin + Spring Boot is production-ready and first-class** <!-- .element: class="fragment" -->
+
+Less code, fewer NPEs, better DSLs <!-- .element: class="fragment" -->
+
+Adopt incrementally: Java interop makes it low-risk <!-- .element: class="fragment" -->
+
+Note:
+~0:45.
+
+---
+
+# Questions?
+
+<p class="muted small">spring.io/guides/tutorials/spring-boot-kotlin · kotlinlang.org/docs/jvm-get-started-spring-boot.html</p>
+
+Note:
+Remaining time: Q&A.
+</script>
+</section>
+
+</div>
+</div>
+
+<script src="vendor/reveal.js-6.0.2/reveal.js"></script>
+<script src="vendor/reveal.js-6.0.2/plugin/markdown.js"></script>
+<script src="vendor/reveal.js-6.0.2/plugin/highlight.js"></script>
+<script src="vendor/reveal.js-6.0.2/plugin/notes.js"></script>
+<script>
+  Reveal.initialize({
+    hash: true,
+    slideNumber: 'c/t',
+    width: 1280,
+    height: 720,
+    transition: 'slide',
+    plugins: [RevealMarkdown, RevealHighlight, RevealNotes],
+  });
+</script>
+</body>
+</html>
