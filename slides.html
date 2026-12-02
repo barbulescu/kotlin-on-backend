@@ -18,9 +18,14 @@
   .reveal pre code { max-height: 560px; border-radius: 8px; padding: 16px; }
   .reveal ul { display: block; }
   .reveal li { margin: 0.35em 0; }
-  .reveal table { font-size: 0.6em; }
+  .reveal section > table { font-size: 0.6em; }
+  .reveal :is(p, li, td) code { font-size: 0.85em; }
+  .reveal .dense :is(ul, p) { font-size: 0.75em; }
+  .reveal .dense pre { font-size: 0.45em; }
+  .reveal .dense .cols pre { font-size: 0.4em; }
   .reveal blockquote { font-size: 0.8em; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
+  .cols > div { min-width: 0; }
   .cols pre { font-size: 0.45em; }
   .small { font-size: 0.65em; }
   .muted { opacity: 0.65; }
@@ -297,12 +302,7 @@ Note:
 
 ---
 
-## Domain types the compiler checks
-
-<div class="cols">
-<div>
-
-**Value classes: type-safe IDs**
+## Value classes: type-safe IDs
 
 ```kotlin
 @JvmInline value class CustomerId(val value: Long)
@@ -313,12 +313,16 @@ fun refund(customer: CustomerId, payment: PaymentId)
 refund(paymentId, customerId)   // ❌ compile error
 ```
 
-<p class="small">Zero runtime cost. Works as <code>@PathVariable</code> and in JSON: <code>{ "customer": 7 }</code></p>
+- Zero runtime cost: compiled to a plain `Long` / `String` <!-- .element: class="fragment" -->
+- Works as `@PathVariable` and in JSON: `{ "customer": 7 }` <!-- .element: class="fragment" -->
 
-</div>
-<div>
+Note:
+~0:45. Value classes: fine in controllers and Jackson (verified on Boot 4.2);
+JPA support is limited, keep entity IDs plain.
 
-**Sealed results: exhaustive `when`**
+---
+
+## Sealed results: exhaustive `when`
 
 ```kotlin
 sealed interface PaymentResult {
@@ -327,27 +331,23 @@ sealed interface PaymentResult {
     data class Rejected(val reason: String) : PaymentResult
 }
 
-fun PaymentResult.toResponse(): ResponseEntity<*> =
-    when (this) {
-        is Ok -> ResponseEntity.ok(id)
-        InsufficientFunds -> ResponseEntity
-            .status(PAYMENT_REQUIRED).body("Insufficient funds")
-        is Rejected -> ResponseEntity.badRequest().body(reason)
-    }
+fun PaymentResult.toResponse() = when (this) {
+    is Ok -> ok(id)
+    InsufficientFunds -> status(PAYMENT_REQUIRED).build()
+    is Rejected -> badRequest().body(reason)
+}
 ```
-
-</div>
-</div>
 
 New case added? **Every `when` fails to compile** until it's handled. <!-- .element: class="fragment small" -->
 
 Note:
-~1:30. Expected failures as types, exceptions only for the unexpected.
-Value classes: fine in controllers and Jackson (verified on Boot 4.2); JPA support is limited, keep entity IDs plain.
+~0:45. Expected failures as types, exceptions only for the unexpected.
+ok / status / badRequest are static imports from ResponseEntity.
 
 ---
 
 ## Kotlin DSLs in Spring
+<!-- .slide: class="dense" -->
 
 <div class="cols">
 <div>
@@ -432,6 +432,7 @@ Note:
 ---
 
 ## Testing
+<!-- .slide: class="dense" -->
 
 ```kotlin
 @WebMvcTest(CustomerController::class)
@@ -452,10 +453,11 @@ class CustomerControllerTest(
 - Backtick names → readable test reports <!-- .element: class="fragment" -->
 - **MockK** (+ `springmockk`) instead of Mockito: handles `final`, objects, coroutines <!-- .element: class="fragment" -->
 - Constructor injection in tests, mocks included: no `@Autowired`, no `lateinit` <!-- .element: class="fragment" -->
-- Fixtures without builders: `fun aCustomer(name: String = "Ada", vip: Boolean = false)` → `aCustomer(vip = true)` <!-- .element: class="fragment" -->
+- Fixtures without builders: default args → `aCustomer(vip = true)` <!-- .element: class="fragment" -->
 
 Note:
-~1:30. Without @Autowired this relies on spring.test.constructor.autowire.mode=all
+~1:30. Fixture example: fun aCustomer(name: String = "Ada", vip: Boolean = false) = Customer(...)
+Without @Autowired this relies on spring.test.constructor.autowire.mode=all
 (e.g. in src/test/resources/junit-platform.properties) or @TestConstructor(autowireMode = ALL).
 @MockkBean (springmockk 5.x) targets fields only: on a constructor val, Kotlin puts it on the backing field,
 springmockk replaces the bean, and the constructor parameter receives that mock. Keep the `val`.
@@ -522,13 +524,30 @@ Remaining time: Q&A.
 <script src="vendor/reveal.js-6.0.2/plugin/highlight.js"></script>
 <script src="vendor/reveal.js-6.0.2/plugin/notes.js"></script>
 <script>
+  // The markdown plugin attaches `<!-- .element: class="..." -->` to the last inline element
+  // on the line (code, bold), so move those classes up to the bullet or paragraph.
+  // Plugins initialize in order, so this runs after markdown and before fragments are set up.
+  const LiftInlineFragments = {
+    id: 'lift-inline-fragments',
+    init: () => {
+      document.querySelectorAll('.reveal :is(code, strong, em, a).fragment').forEach(el => {
+        const block = el.closest('li, p');
+        if (!block) return;
+        block.classList.add(...el.classList);
+        el.removeAttribute('class');
+      });
+    },
+  };
+
   Reveal.initialize({
     hash: true,
     slideNumber: 'c/t',
     width: 1280,
     height: 720,
     transition: 'slide',
-    plugins: [RevealMarkdown, RevealHighlight, RevealNotes],
+    // Don't accept commands from other windows/frames; speaker notes use their own channel
+    postMessage: false,
+    plugins: [RevealMarkdown, LiftInlineFragments, RevealHighlight, RevealNotes],
   });
 </script>
 </body>
