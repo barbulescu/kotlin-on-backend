@@ -328,7 +328,7 @@ Note:
 
 ```kotlin
 @WebMvcTest(CustomerController::class)
-class CustomerControllerTest(@Autowired val mockMvc: MockMvc) {
+class CustomerControllerTest(val mockMvc: MockMvc) {
 
     @MockkBean lateinit var repository: CustomerRepository
 
@@ -344,10 +344,11 @@ class CustomerControllerTest(@Autowired val mockMvc: MockMvc) {
 
 - Backtick names → readable test reports <!-- .element: class="fragment" -->
 - **MockK** (+ `springmockk`) instead of Mockito: handles `final`, objects, coroutines <!-- .element: class="fragment" -->
-- Constructor injection in tests via `@Autowired` params <!-- .element: class="fragment" -->
+- Constructor injection in tests, no `@Autowired` needed <!-- .element: class="fragment" -->
 
 Note:
-~1:30.
+~1:30. Without @Autowired this relies on spring.test.constructor.autowire.mode=all
+(e.g. in src/test/resources/junit-platform.properties) or @TestConstructor(autowireMode = ALL).
 
 ---
 
