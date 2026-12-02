@@ -207,7 +207,7 @@ fun String.toSlug() = lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
 ```
 
 - Mappers without `CustomerMapper` classes <!-- .element: class="fragment" -->
-- Spring ships many: `findByIdOrNull`, `getForObject<T>()`, `bodyToMono<T>()` <!-- .element: class="fragment" -->
+- Spring ships many: `findByIdOrNull`, `RestClient`'s `body<T>()`, `bodyToMono<T>()` <!-- .element: class="fragment" -->
 - Keep them **close to where they're used**, not in a giant `Extensions.kt` <!-- .element: class="fragment" -->
 
 Note:
@@ -282,7 +282,8 @@ fun filterChain(http: HttpSecurity): SecurityFilterChain {
 </div>
 
 Note:
-~1:30. Also: MockMvc DSL, bean registration DSL (BeanRegistrarDsl in Spring 7).
+~1:30. coRouter (suspend handlers) is WebFlux only; in Spring MVC use router { } from org.springframework.web.servlet.function.
+Also: MockMvc DSL, bean registration DSL (BeanRegistrarDsl in Spring 7).
 
 ---
 
