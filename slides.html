@@ -28,6 +28,8 @@
   .reveal blockquote { font-size: 0.8em; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
   .cols > div { min-width: 0; }
+  .title-slide { display: grid; grid-template-columns: 3fr 2fr; align-items: center; text-align: left; }
+  .title-slide img { width: 100%; max-height: none; margin: 0; }
   .cols pre { font-size: 0.45em; }
   .small { font-size: 0.65em; }
   .muted { opacity: 0.65; }
@@ -42,11 +44,18 @@
 
 <section data-markdown data-separator="^---$">
 <script type="text/template">
+<div class="title-slide">
+<div>
+
 # Kotlin on the Backend
 
 Spring Boot, the Kotlin way
 
 <p class="muted small">Marius Barbulescu</p>
+
+</div>
+<img src="images/kodee-waving.svg" alt="Kodee, the Kotlin mascot, waving" />
+</div>
 
 Note:
 ~0:30. Quick intro: who I am, why I care about this topic.
