@@ -189,7 +189,8 @@ fun find(@PathVariable id: Long): ResponseEntity&lt;CustomerDto&gt; =
         ?: ResponseEntity.notFound().build()
 </code></pre>
 <p class="fragment small"><code>@RequestParam name: String?</code> → optional parameter. <code>String</code> → required. No annotation attributes needed.</p>
-<aside class="notes">Spring infers required/optional from Kotlin nullability.</aside>
+<aside class="notes">Spring infers required/optional from Kotlin nullability.
+New in Spring Boot 4 / Framework 7: the whole Spring API is annotated with JSpecify, so Kotlin sees real String? / String instead of platform types (String!). Null safety now holds across the Spring boundary too.</aside>
 </section>
 
 <section data-markdown data-separator="^---$">
@@ -293,6 +294,56 @@ Constructor binding + immutable + defaults. Missing `api-key` → **fails at sta
 
 Note:
 ~1:00. Enable with @ConfigurationPropertiesScan.
+
+---
+
+## Domain types the compiler checks
+
+<div class="cols">
+<div>
+
+**Value classes: type-safe IDs**
+
+```kotlin
+@JvmInline value class CustomerId(val value: Long)
+@JvmInline value class PaymentId(val value: String)
+
+fun refund(customer: CustomerId, payment: PaymentId)
+
+refund(paymentId, customerId)   // ❌ compile error
+```
+
+<p class="small">Zero runtime cost. Works as <code>@PathVariable</code> and in JSON: <code>{ "customer": 7 }</code></p>
+
+</div>
+<div>
+
+**Sealed results: exhaustive `when`**
+
+```kotlin
+sealed interface PaymentResult {
+    data class Ok(val id: PaymentId) : PaymentResult
+    data object InsufficientFunds : PaymentResult
+    data class Rejected(val reason: String) : PaymentResult
+}
+
+fun PaymentResult.toResponse(): ResponseEntity<*> =
+    when (this) {
+        is Ok -> ResponseEntity.ok(id)
+        InsufficientFunds -> ResponseEntity
+            .status(PAYMENT_REQUIRED).body("Insufficient funds")
+        is Rejected -> ResponseEntity.badRequest().body(reason)
+    }
+```
+
+</div>
+</div>
+
+New case added? **Every `when` fails to compile** until it's handled. <!-- .element: class="fragment small" -->
+
+Note:
+~1:30. Expected failures as types, exceptions only for the unexpected.
+Value classes: fine in controllers and Jackson (verified on Boot 4.2); JPA support is limited, keep entity IDs plain.
 
 ---
 
@@ -401,6 +452,7 @@ class CustomerControllerTest(val mockMvc: MockMvc) {
 - Backtick names → readable test reports <!-- .element: class="fragment" -->
 - **MockK** (+ `springmockk`) instead of Mockito: handles `final`, objects, coroutines <!-- .element: class="fragment" -->
 - Constructor injection in tests, no `@Autowired` needed <!-- .element: class="fragment" -->
+- Fixtures without builders: `fun aCustomer(name: String = "Ada", vip: Boolean = false)` → `aCustomer(vip = true)` <!-- .element: class="fragment" -->
 
 Note:
 ~1:30. Without @Autowired this relies on spring.test.constructor.autowire.mode=all
