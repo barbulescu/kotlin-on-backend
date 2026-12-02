@@ -435,10 +435,10 @@ Note:
 
 ```kotlin
 @WebMvcTest(CustomerController::class)
-class CustomerControllerTest(val mockMvc: MockMvc) {
-
-    @MockkBean lateinit var repository: CustomerRepository
-
+class CustomerControllerTest(
+    val mockMvc: MockMvc,
+    @MockkBean val repository: CustomerRepository,
+) {
     @Test
     fun `returns 404 when customer does not exist`() {
         every { repository.findByIdOrNull(42) } returns null
@@ -451,12 +451,14 @@ class CustomerControllerTest(val mockMvc: MockMvc) {
 
 - Backtick names → readable test reports <!-- .element: class="fragment" -->
 - **MockK** (+ `springmockk`) instead of Mockito: handles `final`, objects, coroutines <!-- .element: class="fragment" -->
-- Constructor injection in tests, no `@Autowired` needed <!-- .element: class="fragment" -->
+- Constructor injection in tests, mocks included: no `@Autowired`, no `lateinit` <!-- .element: class="fragment" -->
 - Fixtures without builders: `fun aCustomer(name: String = "Ada", vip: Boolean = false)` → `aCustomer(vip = true)` <!-- .element: class="fragment" -->
 
 Note:
 ~1:30. Without @Autowired this relies on spring.test.constructor.autowire.mode=all
 (e.g. in src/test/resources/junit-platform.properties) or @TestConstructor(autowireMode = ALL).
+@MockkBean (springmockk 5.x) targets fields only: on a constructor val, Kotlin puts it on the backing field,
+springmockk replaces the bean, and the constructor parameter receives that mock. Keep the `val`.
 
 ---
 
