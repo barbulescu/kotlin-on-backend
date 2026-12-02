@@ -215,6 +215,61 @@ Note:
 
 ---
 
+## Extensions that kill duplication
+
+<div class="cols">
+<div>
+
+**Production: `RestClient`**
+
+```kotlin
+inline fun <reified T : Any> RestClient.getJson(
+    uri: String, vararg uriVariables: Any,
+): T =
+    get().uri(uri, *uriVariables)
+        .accept(MediaType.APPLICATION_JSON)
+        .retrieve()
+        .requiredBody<T>()
+```
+
+```kotlin
+val customer = customerApi
+    .getJson<CustomerDto>("/customers/{id}", id)
+```
+
+</div>
+<div>
+
+**Tests: `RestTestClient`**
+
+```kotlin
+inline fun <reified T : Any> RestTestClient.getOk(
+    uri: String, vararg uriVariables: Any,
+): T =
+    get().uri(uri, *uriVariables)
+        .exchange()
+        .expectStatus().isOk()
+        .expectBody<T>()
+        .returnResult().responseBody!!
+```
+
+```kotlin
+val customer = client
+    .getOk<CustomerDto>("/customers/{id}", 1)
+```
+
+</div>
+</div>
+
+`reified` keeps the generic type at runtime: no `ParameterizedTypeReference`, no `Class<T>` parameter <!-- .element: class="fragment small" -->
+
+Note:
+~1:00. Real-world tip: the same builder chain is repeated across every client and test.
+Wrap it once per project; the call sites read like the intent.
+RestTestClient is new in Spring Framework 7: RestTestClient.bindTo(mockMvc).build() in @WebMvcTest.
+
+---
+
 ## Type-safe configuration
 
 ```kotlin
