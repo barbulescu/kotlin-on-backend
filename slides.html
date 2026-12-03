@@ -186,7 +186,7 @@ fun find(@PathVariable id: Long): CustomerDto {
     return customer.get().toDto()           // 💥 NoSuchElementException
 }
 </code></pre>
-<aside class="notes">~1:30 for the three null-safety slides. Start with the classic Java-style mistake.</aside>
+<aside class="notes">~0:30. Start with the classic Java-style mistake.</aside>
 </section>
 
 <section data-auto-animate>
@@ -196,7 +196,9 @@ fun find(@PathVariable id: Long): CustomerDto {
 fun find(@PathVariable id: Long): CustomerDto? =
     repository.findByIdOrNull(id)?.toDto()
 </code></pre>
-<aside class="notes">findByIdOrNull is a Spring Data Kotlin extension.</aside>
+<p class="fragment small">→ <b>200 OK</b>, empty body. Not what the client wants.</p>
+<aside class="notes">~0:30. findByIdOrNull is a Spring Data Kotlin extension. No more exception, but look at the response:
+in Spring MVC a handler returning null gives 200 OK with an empty body, not a 404 (verified on Boot 4.2). The client can't tell "not found" from "found nothing". Next slide fixes that.</aside>
 </section>
 
 <section data-auto-animate>
@@ -208,9 +210,12 @@ fun find(@PathVariable id: Long): ResponseEntity&lt;CustomerDto&gt; =
         ?.let { ResponseEntity.ok(it.toDto()) }
         ?: ResponseEntity.notFound().build()
 </code></pre>
-<p class="fragment small"><code>@RequestParam name: String?</code> → optional parameter. <code>String</code> → required. No annotation attributes needed.</p>
-<aside class="notes">Spring infers required/optional from Kotlin nullability.
-New in Spring Boot 4 / Framework 7: the whole Spring API is annotated with JSpecify, so Kotlin sees real String? / String instead of platform types (String!). Null safety now holds across the Spring boundary too.</aside>
+<aside class="notes">~0:30. Null is explicit, the 404 is explicit. Alternative someone will ask about: ?: throw ResponseStatusException(HttpStatus.NOT_FOUND).
+Two separate mechanisms, don't mix them up:
+1. Spring reads YOUR Kotlin nullability: @RequestParam name: String? is optional, String is required, no required = false needed. Works since Spring Framework 5, not new in Boot 4.
+2. Kotlin reads SPRING's nullability: in Framework 7 the whole API is annotated with JSpecify and Kotlin 2 translates it automatically, generics included.
+Before, JSR-305 annotations covered most of the API but not generics, and Kotlin only warned unless the build used -Xjsr305=strict.
+Now it's standard, strict by default, and covers generics.</aside>
 </section>
 
 <section data-markdown data-separator="^---$">
