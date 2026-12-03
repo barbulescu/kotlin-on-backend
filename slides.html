@@ -301,17 +301,22 @@ Note:
 @JvmInline value class CustomerId(val value: Long)
 @JvmInline value class PaymentId(val value: String)
 
-fun refund(customer: CustomerId, payment: PaymentId)
+fun refund(customer: CustomerId, payment: PaymentId) { /* … */ }
 
 refund(paymentId, customerId)   // ❌ compile error
 ```
 
-- Zero runtime cost: compiled to a plain `Long` / `String` <!-- .element: class="fragment" -->
+- Usually zero cost: boxed when used as a generic, nullable or interface type <!-- .element: class="fragment" -->
 - Works as `@PathVariable` and in JSON: `{ "customer": 7 }` <!-- .element: class="fragment" -->
+- Java callers see `refund-HbXWxIs(long, String)`: add `@JvmName` or `@JvmExposeBoxed` <!-- .element: class="fragment" -->
 
 Note:
 ~0:45. Value classes: fine in controllers and Jackson (verified on Boot 4.2);
 JPA support is limited, keep entity IDs plain.
+Java interop: functions taking value classes get mangled JVM names, so Java code in the same module can't call them.
+That matters for the "migrate incrementally" story. Fixes: @JvmName("refund") gives an unmangled refund(long, String);
+@JvmExposeBoxed (on the function and the value class) adds a Java-callable overload taking CustomerId/PaymentId.
+@JvmExposeBoxed is still experimental in Kotlin 2.4: needs @OptIn(ExperimentalStdlibApi::class).
 
 ---
 
