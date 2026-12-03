@@ -323,13 +323,15 @@ That matters for the "migrate incrementally" story. Fixes: @JvmName("refund") gi
 ## Sealed results: exhaustive `when`
 
 ```kotlin
+import com.example.PaymentResult.*   // nested cases, unqualified
+
 sealed interface PaymentResult {
     data class Ok(val id: PaymentId) : PaymentResult
     data object InsufficientFunds : PaymentResult
     data class Rejected(val reason: String) : PaymentResult
 }
 
-fun PaymentResult.toResponse() = when (this) {
+fun PaymentResult.toResponse(): ResponseEntity<Any> = when (this) {
     is Ok -> ok(id)
     InsufficientFunds -> status(PAYMENT_REQUIRED).build()
     is Rejected -> badRequest().body(reason)
@@ -341,6 +343,8 @@ New case added? **Every `when` fails to compile** until it's handled. <!-- .elem
 Note:
 ~0:45. Expected failures as types, exceptions only for the unexpected.
 ok / status / badRequest are static imports from ResponseEntity.
+The nested-class import is needed: an extension on PaymentResult doesn't bring Ok/Rejected into scope.
+Declared return type: with ResponseEntity<*> the compiler can't infer T for build(); ResponseEntity<Any> works.
 
 ---
 
