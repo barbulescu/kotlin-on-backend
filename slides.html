@@ -377,22 +377,29 @@ MockMvc DSL: mockMvc.get("/x") { ... }.andExpect { status { isOk() } }. BeanRegi
 
 ## Coroutines: async that reads like sync
 
-```kotlin [|1-2|3-4|5|]
+```kotlin [|1-2|3-4|5|8-10]
 @GetMapping("/customers/{id}/overview")
 suspend fun overview(@PathVariable id: Long): Overview = coroutineScope {
     val customer = async { customerClient.fetch(id) }
     val orders   = async { orderClient.recent(id) }
     Overview(customer.await(), orders.await())
 }
+
+// The clients must suspend, not block
+suspend fun fetch(id: Long): CustomerDto =
+    webClient.get().uri("/customers/{id}", id).retrieve().awaitBody()
 ```
 
 - `suspend` controllers work in **WebFlux** and **Spring MVC** <!-- .element: class="fragment" -->
-- `Flow<T>` for streaming responses <!-- .element: class="fragment" -->
+- Blocking client (`RestClient`, JDBC)? The two calls run **one after the other**. Use `withContext(Dispatchers.IO)` <!-- .element: class="fragment" -->
 - Structured concurrency: if one call fails, the other is cancelled <!-- .element: class="fragment" -->
 
 Note:
-~2:00. Mention virtual threads (Java 21+) as the alternative for blocking stacks.
-Coroutines still win for structured concurrency and parallel decomposition.
+~1:30. Spring runs suspend handlers on Dispatchers.Unconfined: blocking calls inside async stay on the request thread.
+Verified on Boot 4.2: two 500 ms Thread.sleep calls in async took ~1 s, both on the same thread.
+Cancelling a coroutine doesn't interrupt a blocking call: use runInterruptible(Dispatchers.IO) { ... } when a timeout must actually stop blocking I/O.
+coroutineScope: one failure cancels the siblings. supervisorScope: siblings survive, handle each failure yourself.
+Flow<T> return types stream responses.
 
 ---
 
