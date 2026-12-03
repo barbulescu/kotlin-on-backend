@@ -4,6 +4,14 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Kotlin on the Backend</title>
+<meta name="description" content="A 20-minute talk on Kotlin with Spring Boot 4: null safety, extensions, value classes, DSLs, coroutines, testing and migration." />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Kotlin on the Backend" />
+<meta property="og:description" content="A 20-minute talk on Kotlin with Spring Boot 4: null safety, extensions, value classes, DSLs, coroutines, testing and migration." />
+<meta property="og:url" content="https://barbulescu.github.io/kotlin-on-backend/" />
+<meta property="og:image" content="https://barbulescu.github.io/kotlin-on-backend/images/kodee-waving.png" />
+<meta property="og:image:alt" content="Kodee, the Kotlin mascot, waving" />
+<meta name="twitter:card" content="summary" />
 <link rel="icon" href="images/kodee.svg" type="image/svg+xml" />
 <link rel="icon" href="images/kodee.png" type="image/png" />
 
@@ -24,7 +32,6 @@
   .reveal :is(p, li, td) code { font-size: 0.85em; }
   .reveal .dense :is(ul, p) { font-size: 0.75em; }
   .reveal .dense pre { font-size: 0.45em; }
-  .reveal .dense .cols pre { font-size: 0.4em; }
   .reveal blockquote { font-size: 0.8em; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
   .cols > div { min-width: 0; }
@@ -67,12 +74,12 @@ Note:
 
 ## Agenda
 
-- Why Kotlin for Spring Boot? <!-- .element: class="fragment" -->
-- Setup: what the Kotlin plugins actually do <!-- .element: class="fragment" -->
-- Language features that pay off on day one <!-- .element: class="fragment" -->
-- Coroutines in Spring <!-- .element: class="fragment" -->
-- Testing <!-- .element: class="fragment" -->
-- Pitfalls & migration strategy <!-- .element: class="fragment" -->
+- Why Kotlin for Spring Boot?
+- Setup: what the Kotlin plugins actually do
+- Language features that pay off on day one
+- Coroutines in Spring
+- Testing
+- Pitfalls & migration strategy
 
 Note:
 ~0:30. Set expectations: practical, code-heavy, no theory deep-dives.
