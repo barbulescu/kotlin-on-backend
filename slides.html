@@ -82,7 +82,7 @@ Note:
 - Pitfalls & migration strategy
 
 Note:
-~0:30. Set expectations: practical, code-heavy, no theory deep-dives.
+~0:20. Set expectations: practical, code-heavy, no theory deep-dives.
 
 ---
 
@@ -95,7 +95,6 @@ Note:
 - **Concise**: data classes, default args, no Lombok <!-- .element: class="fragment" -->
 - **100% Java interop**: same JVM, same libraries <!-- .element: class="fragment" -->
 - **First-class in Spring** since Framework 5 <!-- .element: class="fragment" -->
-- Coroutines for async without callback hell <!-- .element: class="fragment" -->
 
 </div>
 <div class="fragment">
@@ -110,7 +109,7 @@ Note:
 </div>
 
 Note:
-~1:30. Emphasise interop: this is not a rewrite decision, it's an incremental one.
+~1:00. Emphasise interop: this is not a rewrite decision, it's an incremental one.
 
 ---
 
@@ -137,7 +136,7 @@ kotlin {
 ```
 
 Note:
-~1:30. Kotlin classes are final by default; Spring needs proxies -> plugin.spring (all-open for @Component, @Transactional, ...).
+~1:15. Kotlin classes are final by default; Spring needs proxies -> plugin.spring (all-open for @Component, @Transactional, ...).
 plugin.jpa: no-arg constructors AND (Kotlin 2.4) open @Entity/@MappedSuperclass/@Embeddable classes, so Hibernate can create lazy proxies.
 Older Kotlin versions needed an explicit allOpen { annotation("jakarta.persistence.Entity") ... } block: if you see it in an old build, that's why.
 Without it, entities are final: no lazy proxies, a classic production surprise.
@@ -301,7 +300,7 @@ app:
 Constructor binding + immutable + defaults. Missing `api-key` → **fails at startup**, not at 3 a.m. <!-- .element: class="fragment small" -->
 
 Note:
-~1:00. Enable with @ConfigurationPropertiesScan.
+~0:45. Enable with @ConfigurationPropertiesScan.
 
 ---
 
@@ -524,7 +523,7 @@ Less code, fewer NPEs, better DSLs <!-- .element: class="fragment" -->
 Adopt incrementally: Java interop makes it low-risk <!-- .element: class="fragment" -->
 
 Note:
-~0:45.
+~0:30.
 
 ---
 
@@ -544,7 +543,7 @@ Note:
 </div>
 
 Note:
-Remaining time: Q&A.
+~2:00+. Remaining time: Q&A.
 </script>
 </section>
 
