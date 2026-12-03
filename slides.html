@@ -220,35 +220,11 @@ Now it's standard, strict by default, and covers generics.</aside>
 
 <section data-markdown data-separator="^---$">
 <script type="text/template">
-## Extension functions
+## Extension functions kill duplication
 
 ```kotlin
-fun Customer.toDto() = CustomerDto(
-    id = requireNotNull(id),
-    name = name,
-    email = email,
-)
+fun Customer.toDto() = CustomerDto(id = requireNotNull(id), name = name, email = email)
 
-fun String.toSlug() = lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
-```
-
-- Mappers without `CustomerMapper` classes <!-- .element: class="fragment" -->
-- Spring ships many: `findByIdOrNull`, `RestClient`'s `body<T>()`, `bodyToMono<T>()` <!-- .element: class="fragment" -->
-- Keep them **close to where they're used**, not in a giant `Extensions.kt` <!-- .element: class="fragment" -->
-
-Note:
-~1:00.
-
----
-
-## Extensions that kill duplication
-
-<div class="cols">
-<div>
-
-**Production: `RestClient`**
-
-```kotlin
 inline fun <reified T : Any> RestClient.getJson(
     uri: String, vararg uriVariables: Any,
 ): T =
@@ -256,17 +232,21 @@ inline fun <reified T : Any> RestClient.getJson(
         .accept(MediaType.APPLICATION_JSON)
         .retrieve()
         .requiredBody<T>()
+
+val customer = customerApi.getJson<CustomerDto>("/customers/{id}", id)
 ```
 
-```kotlin
-val customer = customerApi
-    .getJson<CustomerDto>("/customers/{id}", id)
-```
+- Mappers without `CustomerMapper` classes; Spring ships many: `findByIdOrNull`, `body<T>()` <!-- .element: class="fragment" -->
+- `reified` keeps the type at runtime: no `ParameterizedTypeReference`, no `Class<T>` <!-- .element: class="fragment" -->
+- Keep them **close to where they're used**, not in a giant `Extensions.kt` <!-- .element: class="fragment" -->
 
-</div>
-<div>
+Note:
+~0:45. Real-world tip: the same builder chain is repeated across every client.
+Wrap it once per project; the call sites read like the intent.
 
-**Tests: `RestTestClient`**
+---
+
+## …and in tests
 
 ```kotlin
 inline fun <reified T : Any> RestTestClient.getOk(
@@ -277,22 +257,15 @@ inline fun <reified T : Any> RestTestClient.getOk(
         .expectStatus().isOk()
         .expectBody<T>()
         .returnResult().responseBody!!
+
+val customer = client.getOk<CustomerDto>("/customers/{id}", 1)
 ```
 
-```kotlin
-val customer = client
-    .getOk<CustomerDto>("/customers/{id}", 1)
-```
-
-</div>
-</div>
-
-`reified` keeps the generic type at runtime: no `ParameterizedTypeReference`, no `Class<T>` parameter <!-- .element: class="fragment small" -->
+`RestTestClient` is new in Spring Framework 7: `RestTestClient.bindTo(mockMvc).build()` <!-- .element: class="fragment small" -->
 
 Note:
-~1:00. Real-world tip: the same builder chain is repeated across every client and test.
-Wrap it once per project; the call sites read like the intent.
-RestTestClient is new in Spring Framework 7: RestTestClient.bindTo(mockMvc).build() in @WebMvcTest.
+~0:30. Same idea in tests: every test repeats exchange / expectStatus / expectBody.
+RestTestClient works against MockMvc in @WebMvcTest, or a running server.
 
 ---
 
