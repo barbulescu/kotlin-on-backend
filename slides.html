@@ -461,17 +461,31 @@ springmockk replaces the bean, and the constructor parameter receives that mock.
 
 ---
 
-## Pitfalls
+## Pitfalls: Spring & JPA
 
 - **JPA entities ≠ data classes**: `equals`/`hashCode` over lazy relations, mutable IDs. Use regular classes. <!-- .element: class="fragment" -->
-- **Forgot `plugin.spring`?** → "class is final, cannot be proxied" <!-- .element: class="fragment" -->
-- **Platform types** (`String!`) from Java APIs bypass null-safety <!-- .element: class="fragment" -->
+- **Forgot `plugin.spring` / `plugin.jpa`?** → final classes: "cannot be proxied", no lazy loading <!-- .element: class="fragment" -->
 - `lateinit` abuse: prefer constructor injection <!-- .element: class="fragment" -->
-- Build times: KAPT is slow → use **KSP** where possible <!-- .element: class="fragment" -->
+- Prefer **KSP** where a processor supports it; kapt is still needed for Spring's configuration processor <!-- .element: class="fragment" -->
+
+Note:
+~1:00. This is where the real-world experience goes. Add a war story if you have one.
+spring-boot-configuration-processor is a Java annotation processor; the Boot 4.2 Kotlin docs still say to use kapt for it.
+
+---
+
+## Pitfalls: coroutines & migration
+
+- **Platform types** (`String!`) from your own Java code and un-annotated libraries bypass null safety <!-- .element: class="fragment" -->
+- `runCatching { }` / `catch (e: Exception)` around suspend calls swallows `CancellationException` <!-- .element: class="fragment" -->
+- Blocking calls inside coroutines block the thread: `withContext(Dispatchers.IO)` <!-- .element: class="fragment" -->
+- Lombok in a mixed module: Kotlin can't see generated getters → `kotlin("plugin.lombok")` <!-- .element: class="fragment" -->
 - Team ramp-up: idiomatic Kotlin ≠ Java with fewer semicolons <!-- .element: class="fragment" -->
 
 Note:
-~2:00. This is where the real-world experience goes. Add a war story if you have one.
+~1:00. Platform types: Spring's API is JSpecify-annotated now, but your own Java code isn't. Exactly the situation during a migration.
+CancellationException: rethrow it, or catch narrower exceptions. Otherwise timeouts and cancellation silently stop working.
+Lombok: Kotlin compiles before Java, so Lombok-generated getters/constructors don't exist yet; the Kotlin Lombok plugin reads the annotations (verified).
 
 ---
 
