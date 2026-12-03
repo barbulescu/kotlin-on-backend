@@ -110,7 +110,7 @@ Note:
 plugins {
     kotlin("jvm") version "2.4.21"
     kotlin("plugin.spring") version "2.4.21"   // all-open for Spring annotations
-    kotlin("plugin.jpa") version "2.4.21"      // no-arg constructors for entities
+    kotlin("plugin.jpa") version "2.4.21"      // no-arg + open for @Entity
     id("org.springframework.boot") version "4.2.0"
 }
 
@@ -121,15 +121,19 @@ dependencies {
 
 kotlin {
     compilerOptions {
-        freeCompilerArgs.addAll("-Xjsr305=strict")
+        freeCompilerArgs.addAll("-Xjsr305=strict")   // JSR-305 libs
     }
 }
 ```
 
 Note:
-~1:30. Kotlin classes are final by default; Spring needs proxies -> all-open plugin.
-JPA needs no-arg constructors -> no-arg plugin.
-Check versions against start.spring.io before presenting.
+~1:30. Kotlin classes are final by default; Spring needs proxies -> plugin.spring (all-open for @Component, @Transactional, ...).
+plugin.jpa: no-arg constructors AND (Kotlin 2.4) open @Entity/@MappedSuperclass/@Embeddable classes, so Hibernate can create lazy proxies.
+Older Kotlin versions needed an explicit allOpen { annotation("jakarta.persistence.Entity") ... } block: if you see it in an old build, that's why.
+Without it, entities are final: no lazy proxies, a classic production surprise.
+-Xjsr305=strict is still what start.spring.io generates for Boot 4.2. Spring's own API now uses JSpecify, which Kotlin 2.1+ enforces strictly anyway;
+the flag still matters for third-party libraries annotated with JSR-305 (and the deprecated org.springframework.lang annotations).
+Copied from a start.spring.io project generated for Boot 4.2.0 (web + data-jpa).
 
 ---
 
