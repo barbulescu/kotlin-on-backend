@@ -30,6 +30,9 @@
   .cols > div { min-width: 0; }
   .title-slide { display: grid; grid-template-columns: 3fr 2fr; align-items: center; text-align: left; }
   .title-slide img { width: 100%; max-height: none; margin: 0; }
+  .share { display: flex; align-items: center; gap: 24px; }
+  .share p { margin: 0; }
+  .title-slide img.qr { width: 180px; flex: none; image-rendering: pixelated; }
   .cols pre { font-size: 0.45em; }
   .small { font-size: 0.65em; }
   .muted { opacity: 0.65; }
@@ -523,7 +526,12 @@ Note:
 
 # Questions?
 
-<p class="muted small">spring.io/guides/tutorials/spring-boot-kotlin<br />kotlinlang.org/docs/jvm-get-started-spring-boot.html</p>
+<div class="share">
+<img class="qr" src="images/qr-slides.svg" alt="QR code linking to the slides" />
+<p class="small">Slides: <a href="https://barbulescu.github.io/kotlin-on-backend/">barbulescu.github.io/kotlin-on-backend</a><br />Repo: <a href="https://github.com/barbulescu/kotlin-on-backend">github.com/barbulescu/kotlin-on-backend</a></p>
+</div>
+
+<p class="muted small"><a href="https://spring.io/guides/tutorials/spring-boot-kotlin">spring.io/guides/tutorials/spring-boot-kotlin</a><br /><a href="https://kotlinlang.org/docs/jvm-get-started-spring-boot.html">kotlinlang.org/docs/jvm-get-started-spring-boot.html</a></p>
 </div>
 <img src="images/kodee-jumping.svg" alt="Kodee, the Kotlin mascot, jumping" />
 </div>
