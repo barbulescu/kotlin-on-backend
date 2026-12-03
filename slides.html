@@ -448,11 +448,15 @@ class CustomerControllerTest(
 - Constructor injection in tests, mocks included: no `@Autowired`, no `lateinit` <!-- .element: class="fragment" -->
 - Fixtures without builders: default args → `aCustomer(vip = true)` <!-- .element: class="fragment" -->
 
+<p class="muted small">Constructor injection: <code>spring.test.constructor.autowire.mode=all</code> in <code>junit-platform.properties</code></p>
+
 Note:
 ~1:30. Fixture example: fun aCustomer(name: String = "Ada", vip: Boolean = false) = Customer(...)
+findByIdOrNull is an extension function: MockK records through its body (findById -> Optional), and the stub works (verified: 404 on Boot 4.2).
+If that ever gets flaky, stub what it calls: every { repository.findById(42) } returns Optional.empty().
 Without @Autowired this relies on spring.test.constructor.autowire.mode=all
 (e.g. in src/test/resources/junit-platform.properties) or @TestConstructor(autowireMode = ALL).
-@MockkBean (springmockk 5.x) targets fields only: on a constructor val, Kotlin puts it on the backing field,
+@MockkBean (springmockk 5.0.1, the version for Boot 4.x) targets fields only: on a constructor val, Kotlin puts it on the backing field,
 springmockk replaces the bean, and the constructor parameter receives that mock. Keep the `val`.
 
 ---
