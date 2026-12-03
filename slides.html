@@ -349,30 +349,10 @@ Declared return type: with ResponseEntity<*> the compiler can't infer T for buil
 ---
 
 ## Kotlin DSLs in Spring
-<!-- .slide: class="dense" -->
-
-<div class="cols">
-<div>
-
-**Functional routing**
 
 ```kotlin
-@Bean
-fun routes(handler: CustomerHandler) = coRouter {
-    "/api/customers".nest {
-        GET("", handler::list)
-        GET("/{id}", handler::find)
-        POST("", handler::create)
-    }
-}
-```
+import org.springframework.security.config.annotation.web.invoke
 
-</div>
-<div>
-
-**Security**
-
-```kotlin
 @Bean
 fun filterChain(http: HttpSecurity): SecurityFilterChain {
     http {
@@ -386,12 +366,12 @@ fun filterChain(http: HttpSecurity): SecurityFilterChain {
 }
 ```
 
-</div>
-</div>
+Also: `router { }` for MVC functional endpoints, the MockMvc DSL, `BeanRegistrarDsl` <!-- .element: class="fragment small" -->
 
 Note:
-~1:30. coRouter (suspend handlers) is WebFlux only; in Spring MVC use router { } from org.springframework.web.servlet.function.
-Also: MockMvc DSL, bean registration DSL (BeanRegistrarDsl in Spring 7).
+~1:00. The invoke import is what makes http { } compile, and the IDE often doesn't offer it: most common question about this DSL.
+Routing: router { } from org.springframework.web.servlet.function for MVC; coRouter { } (suspend handlers) is WebFlux only.
+MockMvc DSL: mockMvc.get("/x") { ... }.andExpect { status { isOk() } }. BeanRegistrarDsl: programmatic bean registration, new in Spring 7.
 
 ---
 
