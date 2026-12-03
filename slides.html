@@ -408,15 +408,19 @@ Flow<T> return types stream responses.
 | | Coroutines | Virtual threads |
 |---|---|---|
 | Code style | `suspend`, `async`/`await` | Plain blocking code |
-| Structured concurrency | ✅ built in | 🧪 preview API in Java |
+| Structured concurrency | ✅ built in | 🧪 preview API in Java¹ |
 | Works with JDBC / blocking libs | needs `Dispatchers.IO` | ✅ transparently |
-| Cancellation | ✅ cooperative | limited |
+| Cancellation | ✅ cooperative | interrupt-based |
 | Best for | Reactive stacks, fan-out calls | Classic MVC + JDBC apps |
 
 They're not rivals: **coroutines can run on virtual threads.** <!-- .element: class="fragment" -->
 
+<p class="muted small">¹ Final in JDK 28 (JEP 543, March 2027)</p>
+
 Note:
-~1:30.
+~1:00. Coroutines on virtual threads: Executors.newVirtualThreadPerTaskExecutor().asCoroutineDispatcher().
+MVC on virtual threads: spring.threads.virtual.enabled=true.
+Structured concurrency is still preview through JDK 27; JEP 543 finalizes it in JDK 28.
 
 ---
 
