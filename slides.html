@@ -59,6 +59,7 @@
 <div>
 
 # Kotlin on the Backend
+<!-- .slide: data-timing="30" -->
 
 Spring Boot, the Kotlin way
 
@@ -77,6 +78,7 @@ Note:
 ---
 
 ## Agenda
+<!-- .slide: data-timing="20" -->
 
 - Why Kotlin for Spring Boot?
 - Setup: what the Kotlin plugins actually do
@@ -94,6 +96,7 @@ Note:
 ---
 
 ## Why Kotlin?
+<!-- .slide: data-timing="60" -->
 
 <div class="cols">
 <div>
@@ -123,6 +126,7 @@ Note:
 ---
 
 ## Setup: start.spring.io
+<!-- .slide: data-timing="75" -->
 
 ```kotlin [|2-4|8-11|13-17]
 plugins {
@@ -155,6 +159,7 @@ Note:
 ---
 
 ## Data classes: goodbye Lombok
+<!-- .slide: data-timing="60" -->
 
 <div class="cols">
 <div>
@@ -198,7 +203,7 @@ Note:
 </section>
 
 <!-- Null safety: three slides that auto-animate the same code block -->
-<section data-auto-animate>
+<section data-auto-animate data-timing="30">
 <h2>Null safety meets Spring</h2>
 <pre data-id="nullsafe"><code class="kotlin" data-trim data-line-numbers>
 @GetMapping("/customers/{id}")
@@ -210,7 +215,7 @@ fun find(@PathVariable id: Long): CustomerDto {
 <aside class="notes">~0:30<ul><li>Classic Java-style mistake</li></ul></aside>
 </section>
 
-<section data-auto-animate>
+<section data-auto-animate data-timing="30">
 <h2>Null safety meets Spring</h2>
 <pre data-id="nullsafe"><code class="kotlin" data-trim data-line-numbers>
 @GetMapping("/customers/{id}")
@@ -221,7 +226,7 @@ fun find(@PathVariable id: Long): CustomerDto? =
 <aside class="notes">~0:30<ul><li><code>findByIdOrNull</code>: Spring Data extension</li><li><code>null</code> → 200 + empty body, not 404</li><li>Client can't tell "not found"</li></ul></aside>
 </section>
 
-<section data-auto-animate>
+<section data-auto-animate data-timing="30">
 <h2>Null safety meets Spring</h2>
 <pre data-id="nullsafe"><code class="kotlin" data-trim data-line-numbers>
 @GetMapping("/customers/{id}")
@@ -236,7 +241,7 @@ fun find(@PathVariable id: Long): ResponseEntity&lt;CustomerDto&gt; =
 <section data-markdown data-separator="^---$">
 <script type="text/template">
 ## Extension functions kill duplication
-<!-- .slide: class="dense" -->
+<!-- .slide: class="dense" data-timing="45" -->
 
 ```kotlin
 private fun Customer.toDto() = CustomerDto(id = requireNotNull(id), name = name, email = email)
@@ -267,6 +272,7 @@ Note:
 ---
 
 ## …and in tests
+<!-- .slide: data-timing="30" -->
 
 ```kotlin
 private inline fun <reified T : Any> RestTestClient.getOk(
@@ -292,6 +298,7 @@ Note:
 ---
 
 ## Type-safe configuration
+<!-- .slide: data-timing="45" -->
 
 ```kotlin
 @ConfigurationProperties("app.payments")
@@ -322,6 +329,7 @@ Note:
 ---
 
 ## Value classes: type-safe IDs
+<!-- .slide: data-timing="45" -->
 
 ```kotlin
 @JvmInline value class CustomerId(val value: String)
@@ -346,7 +354,7 @@ Note:
 ---
 
 ## Checked exceptions vs lambdas
-<!-- .slide: class="dense" -->
+<!-- .slide: class="dense" data-timing="45" -->
 
 <div class="cols">
 <div>
@@ -400,6 +408,7 @@ Note:
 ---
 
 ## Sealed results: exhaustive `when`
+<!-- .slide: data-timing="45" -->
 
 ```kotlin
 import com.example.PaymentResult.*   // nested cases, unqualified
@@ -430,6 +439,7 @@ Note:
 ---
 
 ## Kotlin DSLs in Spring
+<!-- .slide: data-timing="60" -->
 
 ```kotlin
 import org.springframework.security.config.annotation.web.invoke
@@ -456,7 +466,7 @@ Note:
 ---
 
 ## More DSLs: routes, beans, tests
-<!-- .slide: class="dense" -->
+<!-- .slide: class="dense" data-timing="45" -->
 
 <div class="cols">
 <div>
@@ -517,6 +527,7 @@ Note:
 ---
 
 ## Coroutines: async that reads like sync
+<!-- .slide: data-timing="90" -->
 
 ```kotlin [|1-2|3-4|5|8-10]
 @GetMapping("/customers/{id}/overview")
@@ -547,6 +558,7 @@ Note:
 ---
 
 ## Coroutines vs virtual threads
+<!-- .slide: data-timing="60" -->
 
 | | Coroutines | Virtual threads |
 |---|---|---|
@@ -573,7 +585,7 @@ Note:
 ---
 
 ## Testing
-<!-- .slide: class="dense" -->
+<!-- .slide: class="dense" data-timing="90" -->
 
 ```kotlin
 @WebMvcTest(CustomerController::class)
@@ -610,6 +622,7 @@ Note:
 ---
 
 ## Pitfalls: Spring & JPA
+<!-- .slide: data-timing="60" -->
 
 - **JPA entities ≠ data classes**: `equals`/`hashCode` over lazy relations, mutable IDs. Use regular classes. <!-- .element: class="fragment" -->
 - **Forgot `plugin.spring` / `plugin.jpa`?** → final classes: "cannot be proxied", no lazy loading <!-- .element: class="fragment" -->
@@ -628,6 +641,7 @@ Note:
 ---
 
 ## Pitfalls: coroutines & migration
+<!-- .slide: data-timing="60" -->
 
 - **Platform types** (`String!`) from your own Java code and un-annotated libraries bypass null safety <!-- .element: class="fragment" -->
 - `runCatching { }` / `catch (e: Exception)` around suspend calls swallows `CancellationException` <!-- .element: class="fragment" -->
@@ -648,6 +662,7 @@ Note:
 ---
 
 ## Migration strategy
+<!-- .slide: data-timing="60" -->
 
 <div class="flow">
 <span>Tests in Kotlin</span><b>→</b><span>New code in Kotlin</span><b>→</b><span>DTOs &amp; config</span><b>→</b><span>Services</span><b>→</b><span>Convert on touch</span>
@@ -669,6 +684,7 @@ Note:
 <div>
 
 # Takeaways
+<!-- .slide: data-timing="30" -->
 
 **Kotlin + Spring Boot is production-ready and first-class** <!-- .element: class="fragment" -->
 
@@ -737,6 +753,7 @@ Note:
     width: 1280,
     height: 720,
     transition: 'slide',
+    totalTime: 20 * 60, // pacing in speaker view; per-slide data-timing from the notes, Questions gets the rest
     plugins: [RevealMarkdown, LiftInlineFragments, RevealHighlight, RevealNotes],
   });
 </script>
