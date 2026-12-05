@@ -331,6 +331,58 @@ That matters for the "migrate incrementally" story. Fixes: @JvmName("refund") gi
 
 ---
 
+## Checked exceptions vs lambdas
+<!-- .slide: class="dense" -->
+
+<div class="cols">
+<div>
+
+```java
+@PostMapping("/customers/import")
+public List<CustomerDto> importCsv(
+        @RequestParam List<MultipartFile> files) {
+    return files.stream()
+        .flatMap(file -> {
+            try (var in = file.getInputStream()) {
+                return csv.read(in).stream();
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        })
+        .map(customers::create)
+        .toList();
+}
+```
+
+</div>
+<div>
+
+```kotlin
+@PostMapping("/customers/import")
+fun importCsv(
+    @RequestParam files: List<MultipartFile>,
+): List<CustomerDto> =
+    files.flatMap { it.inputStream.use(csv::read) }
+        .map(customers::create)
+```
+
+</div>
+</div>
+
+- No checked exceptions: same behavior, a 500 if a file can't be read <!-- .element: class="fragment" -->
+- `use { }` is try-with-resources as an inline function: it composes <!-- .element: class="fragment" -->
+- Trade-off: nothing tells you `inputStream` throws. Expected failures? Make them types → <!-- .element: class="fragment" -->
+
+Note:
+~0:45. Java's Function can't throw checked exceptions, so every I/O call in a stream needs the try/catch/rethrow wrapper.
+Kotlin didn't fix this with one feature; it's several together: no checked exceptions, use { } as an inline function, method references, collection operations returning lists (no .stream()/.toList()).
+Behavior is identical: UncheckedIOException in Java, IOException in Kotlin, both a 500 unless an @ExceptionHandler maps them.
+Be honest about the trade-off: Kotlin removes the compiler check, not the failure. MultipartFile declares throws IOException, Kotlin ignores it.
+Why not JSON: in Boot 4 Jackson 3's JacksonException is unchecked, so Java no longer has that problem. MultipartFile, Resource, Files still throw IOException.
+Bridge: an unreadable upload is unexpected; a malformed row is expected and belongs in a result type, next slide.
+
+---
+
 ## Sealed results: exhaustive `when`
 
 ```kotlin
