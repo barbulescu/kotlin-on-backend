@@ -107,7 +107,7 @@ Note:
 - Engineering: from "it works" to "it's safe to change"
 - Organization: from my code to how teams write code
 - Kotlin sits where all three meet
-- TODO: current role, one line (check if you may name the employer)
+- Today: hands-on architect & tech lead at a large bank in Zurich
 - → "Let me show you a system that got expensive to change"
 
 ---
@@ -725,7 +725,6 @@ Note:
 Note:
 ~1:00
 
-- TODO: war story here (one real incident, 30 s)
 - kapt: the config processor is a Java annotation processor
 - Without kapt: silent, no metadata; runtime fine, IDE hints gone
 - With kapt: defaults wrong (`retries` shows 0)
@@ -741,7 +740,7 @@ Note:
 - **Platform types** (`String!`) from your own Java code and un-annotated libraries bypass null safety <!-- .element: class="fragment" -->
 - `runCatching { }` / `catch (e: Exception)` around suspend calls swallows `CancellationException` <!-- .element: class="fragment" -->
 - Lombok in a mixed module: Kotlin can't see generated getters → `kotlin("plugin.lombok")` <!-- .element: class="fragment" -->
-- Team ramp-up: idiomatic Kotlin ≠ Java with fewer semicolons <!-- .element: class="fragment" -->
+- Team ramp-up: idiomatic Kotlin ≠ Java with fewer semicolons (`lateinit`, `companion object`, `var` everywhere) <!-- .element: class="fragment" -->
 
 Note:
 ~1:00
@@ -752,6 +751,10 @@ Note:
 - Fix: catch, then `ensureActive()`; no library helper
 - detekt: `SuspendFunSwallowedCancellation`
 - Lombok: Kotlin compiles first → Lombok plugin
+- War story (on the last bullet): new project, a Java team writing Kotlin
+- First months: Java with Kotlin syntax: `lateinit` everywhere, `companion object` as a static bucket, `var` instead of `val`
+- It compiled and it worked, but none of the safety from this talk showed up
+- Took a while to move past that (TODO: what helped most?)
 - → "So, the road we took, in one picture"
 
 ---
