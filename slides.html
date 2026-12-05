@@ -121,6 +121,7 @@ Customers & payments. Java, Spring Boot, Lombok. **It works.**
 - `refund(paymentId, customerId)`: arguments swapped, still compiles <!-- .element: class="fragment" -->
 - `api-key: ${PAYMENTS_API_KEY}` unset → the app starts anyway <!-- .element: class="fragment" -->
 - New payment outcome → one `if` chain forgot it <!-- .element: class="fragment" -->
+- Customer overview: calls other services one after another → slow page <!-- .element: class="fragment" -->
 
 The team knows what needs fixing. Every change feels risky. <!-- .element: class="fragment small" -->
 
@@ -128,7 +129,7 @@ Note:
 ~1:00
 
 - The main character of this talk: one service
-- Every bullet comes back later, as a compile error or a startup failure
+- Every bullet comes back later: four as a compile error or startup failure, one as speed
 - The plan is the migration order: tests → DTOs & config → services → concurrency
 - → "Why Kotlin, and not just better Java?"
 
@@ -672,7 +673,9 @@ suspend fun fetch(id: Long): CustomerDto =
 Note:
 ~1:30
 
-- The overview page: two calls in a row, the slowest endpoint
+- Problem #5: the overview page, calls in a row, the slowest endpoint
+- Real story: our new project, just released; business used to slow Java apps, surprised by the speed
+- How: structured concurrency to run tasks in parallel, no blocking calls
 - Suspend handlers run on `Dispatchers.Unconfined`
 - Blocking calls in `async` → sequential (2 × 500 ms = 1 s)
 - Timeout must stop blocking I/O → `runInterruptible(Dispatchers.IO)`
@@ -777,7 +780,7 @@ Note:
 
 - Recap of the talk's order; no big-bang rewrite
 - Lombok modules: Kotlin Lombok plugin, or delombok on touch
-- → "And the four problems from the start?"
+- → "And the five problems from the start?"
 
 ---
 
@@ -792,6 +795,7 @@ Note:
 <li class="fragment">Swapped IDs → compile error</li>
 <li class="fragment">Missing API key → fails at startup</li>
 <li class="fragment">New payment outcome → every <code>when</code> fails to compile</li>
+<li class="fragment">Slow overview → calls run in parallel, nothing blocks</li>
 </ul>
 
 **Cheaper to change. One file at a time.** <!-- .element: class="fragment" -->
@@ -804,7 +808,8 @@ Note:
 ~0:45
 
 - Open with: "Java made memory errors impossible. Kotlin turns many Java errors into compile errors, as long as you stay on the Kotlin side."
-- Callback to "The service" slide: same four problems
+- Callback to "The service" slide: same five problems
+- Last one is the one business noticed: "why is this so fast?"
 - Bugs moved from production to the compiler and to startup
 - Kotlin + Spring Boot is first-class; Java interop makes adopting it low-risk
 
