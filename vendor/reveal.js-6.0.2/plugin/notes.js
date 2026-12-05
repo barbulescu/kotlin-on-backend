@@ -283,6 +283,33 @@
 				font-size: 1.25em;
 			}
 
+			/* Speaker layout: Notes first (added for this deck: big notes, small slides) */
+			body[data-speaker-layout="notes-first"] #speaker-controls {
+				top: 0;
+				left: 0;
+				width: 66%;
+				height: 100%;
+				font-size: 1.4em;
+				overflow-wrap: anywhere;
+			}
+
+			body[data-speaker-layout="notes-first"] #current-slide,
+			body[data-speaker-layout="notes-first"] #upcoming-slide {
+				left: auto;
+				right: 0;
+				width: 34%;
+				height: 42%;
+				padding: 6px;
+			}
+
+			body[data-speaker-layout="notes-first"] #current-slide {
+				top: 50px;
+			}
+
+			body[data-speaker-layout="notes-first"] #upcoming-slide {
+				top: calc(50px + 42%);
+			}
+
 			@media screen and (max-width: 1080px) {
 				body[data-speaker-layout="default"] #speaker-controls {
 					font-size: 16px;
@@ -355,6 +382,7 @@
 				var connectionStatus = document.querySelector( '#connection-status' );
 
 				var SPEAKER_LAYOUTS = {
+					'notes-first': 'Notes first',
 					'default': 'Default',
 					'wide': 'Wide',
 					'tall': 'Tall',
