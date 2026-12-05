@@ -34,13 +34,17 @@
   .reveal .dense pre { font-size: 0.45em; }
   .reveal .dense p.small { font-size: 0.55em; }
   .reveal blockquote { font-size: 0.8em; }
+  .reveal p.kicker { font-size: 0.45em; color: var(--kotlin); text-transform: uppercase; letter-spacing: 0.12em; margin: 0 0 0.3em; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
   .cols > div { min-width: 0; }
   .title-slide { display: grid; grid-template-columns: 3fr 2fr; align-items: center; text-align: left; }
   .title-slide img { width: 100%; max-height: none; margin: 0; }
-  .share { display: flex; align-items: center; gap: 24px; }
-  .share p { margin: 0; }
-  .title-slide img.qr { width: 180px; flex: none; image-rendering: pixelated; }
+  .contact { width: fit-content; }
+  .title-slide img.kodee-low { align-self: end; }
+  .share { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+  .share figure { margin: 0; text-align: center; }
+  .share figcaption { font-size: 0.45em; }
+  .title-slide img.qr { width: 160px; flex: none; image-rendering: pixelated; }
   .cols pre { font-size: 0.45em; }
   .small { font-size: 0.65em; }
   .muted { opacity: 0.65; }
@@ -59,7 +63,7 @@
 <div>
 
 # Kotlin on the Backend
-<!-- .slide: data-timing="30" -->
+<!-- .slide: data-timing="20" -->
 
 Spring Boot, the Kotlin way
 
@@ -70,28 +74,63 @@ Spring Boot, the Kotlin way
 </div>
 
 Note:
-~0:30
+~0:20
 
-- Who I am
-- Why I care about Kotlin on the backend
+- Hello, then straight to "about me"
 
 ---
 
-## Agenda
-<!-- .slide: data-timing="20" -->
+## About me
+<!-- .slide: data-timing="45" -->
 
-- Why Kotlin for Spring Boot?
-- Setup: what the Kotlin plugins actually do
-- Language features that pay off on day one
-- Coroutines in Spring
-- Testing
-- Pitfalls & migration strategy
+<p class="kicker fragment" data-fragment-index="1">Technology</p>
+<div class="flow fragment" data-fragment-index="1">
+<span>Z80</span><b>→</b><span>Early Java &amp; the JVM</span><b>→</b><span>Groovy</span><b>→</b><span>Kotlin</span><b>→</b><span>Modern Spring</span>
+</div>
+
+<p class="kicker fragment" data-fragment-index="2">Engineering</p>
+<div class="flow fragment" data-fragment-index="2">
+<span>Writing code</span><b>→</b><span>Testing</span><b>→</b><span>Automation &amp; CD</span><b>→</b><span>Architecture &amp; quality</span>
+</div>
+
+<p class="kicker fragment" data-fragment-index="3">Organization</p>
+<div class="flow fragment" data-fragment-index="3">
+<span>Individual developer</span><b>→</b><span>Guild lead</span><b>→</b><span>Communities of practice</span><b>→</b><span>Engineering standards</span>
+</div>
+
+Common thread: systems that stay **cheap to change** <!-- .element: class="fragment small" -->
 
 Note:
-~0:20
+~0:45
 
-- Practical, code-heavy
-- No theory deep-dives
+- Tech: from Z80 to Kotlin, every step = less ceremony
+- Engineering: from "it works" to "it's safe to change"
+- Organization: from my code to how teams write code
+- Kotlin sits where all three meet
+- TODO: current role, one line (check if you may name the employer)
+- → "Let me show you a system that got expensive to change"
+
+---
+
+## The service
+<!-- .slide: data-timing="60" -->
+
+Customers & payments. Java, Spring Boot, Lombok. **It works.**
+
+- `repository.findById(id).get()` → `NoSuchElementException` in production <!-- .element: class="fragment" -->
+- `refund(paymentId, customerId)`: arguments swapped, still compiles <!-- .element: class="fragment" -->
+- `api-key: ${PAYMENTS_API_KEY}` unset → the app starts anyway <!-- .element: class="fragment" -->
+- New payment outcome → one `if` chain forgot it <!-- .element: class="fragment" -->
+
+The team knows what needs fixing. Every change feels risky. <!-- .element: class="fragment small" -->
+
+Note:
+~1:00
+
+- The main character of this talk: one service
+- Every bullet comes back later, as a compile error or a startup failure
+- The plan is the migration order: tests → DTOs & config → services → concurrency
+- → "Why Kotlin, and not just better Java?"
 
 ---
 
@@ -122,11 +161,15 @@ Note:
 ~1:00
 
 - Interop: an incremental decision, not a rewrite
+- We don't stop the world: Kotlin goes into the same module
+- → "Step zero: get Kotlin into the build"
 
 ---
 
-## Setup: start.spring.io
-<!-- .slide: data-timing="75" -->
+<p class="kicker">Step 0 · The build</p>
+
+## Kotlin next to Java, same module
+<!-- .slide: data-timing="60" -->
 
 ```kotlin [|2-4|8-11|13-17]
 plugins {
@@ -149,14 +192,60 @@ kotlin {
 ```
 
 Note:
-~1:15
+~1:00
 
+- `src/main/java` and `src/main/kotlin` side by side
 - Final by default → Spring proxies need `plugin.spring`
 - `plugin.jpa`: no-arg + open entities (Kotlin 2.4) → lazy proxies
 - Old builds: manual `allOpen { }` block, same purpose
 - `-Xjsr305=strict`: third-party libs; Spring itself uses JSpecify
+- → "First Kotlin file we write? A test."
 
 ---
+
+<p class="kicker">Step 1 · Tests first</p>
+
+## Tests: low risk, high learning
+<!-- .slide: class="dense" data-timing="90" -->
+
+```kotlin
+@WebMvcTest(CustomerController::class)
+class CustomerControllerTest(
+    val mockMvc: MockMvc,
+    @MockkBean val repository: CustomerRepository,
+) {
+    @Test
+    fun `returns 404 when customer does not exist`() {
+        every { repository.findByIdOrNull(42) } returns null
+
+        mockMvc.get("/customers/42")
+            .andExpect { status { isNotFound() } }
+    }
+}
+```
+
+- Backtick names → readable test reports <!-- .element: class="fragment" -->
+- **MockK** (+ `springmockk`) instead of Mockito: handles `final`, objects, coroutines <!-- .element: class="fragment" -->
+- Constructor injection in tests, mocks included: no `@Autowired`, no `lateinit` <!-- .element: class="fragment" -->
+- Fixtures without builders: default args → `aCustomer(vip = true)` <!-- .element: class="fragment" -->
+
+<p class="muted small"><code>spring.test.constructor.autowire.mode=all</code> in <code>junit-platform.properties</code></p>
+
+Note:
+~1:30
+
+- Tests don't ship: the team learns Kotlin where mistakes are cheap
+- This test pins the 404 we'll fix in a few slides
+- `findByIdOrNull`: more on it soon
+- Fixture: `aCustomer(name = "Ada", vip = false)`
+- Boot 4: `@WebMvcTest` in `spring-boot-starter-webmvc-test`, new package
+- No `@Autowired`: `constructor.autowire.mode=all`
+- `@MockkBean` on a constructor `val`: keep the `val`
+- → "Tests are green. Now the data the service moves around."
+
+---
+
+<p class="kicker">Step 2 · DTOs &amp; config</p>
 
 ## Data classes: goodbye Lombok
 <!-- .slide: data-timing="60" -->
@@ -198,12 +287,80 @@ Note:
 
 - Records closed the gap
 - Still ahead: defaults, named args, `copy()`
+- → "Same idea for configuration, and it fixes the API key"
+
+---
+
+<p class="kicker">Step 2 · DTOs &amp; config</p>
+
+## Type-safe configuration
+<!-- .slide: data-timing="45" -->
+
+```kotlin
+@ConfigurationProperties("app.payments")
+data class PaymentProperties(
+    val baseUrl: URI,
+    val timeout: Duration = Duration.ofSeconds(5),
+    val retries: Int = 3,
+    val apiKey: String,
+)
+```
+
+```yaml
+app:
+  payments:
+    base-url: https://api.example.com
+    # api-key: from env APP_PAYMENTS_APIKEY
+```
+
+Constructor binding + immutable + defaults. No `api-key` → **fails at startup**, not at 3 a.m. <!-- .element: class="fragment small" -->
+
+Note:
+~0:45
+
+- Problem #3 from the service: fixed
+- Enable with `@ConfigurationPropertiesScan`
+- No `${VAR}` in YAML: unset → literal text, app starts
+- Env `APP_PAYMENTS_APIKEY` (relaxed binding); missing → startup fails
+- → "And the swapped IDs?"
+
+---
+
+<p class="kicker">Step 2 · DTOs &amp; config</p>
+
+## Value classes: type-safe IDs
+<!-- .slide: data-timing="45" -->
+
+```kotlin
+@JvmInline value class CustomerId(val value: String)
+@JvmInline value class PaymentId(val value: String)
+
+fun refund(customer: CustomerId, payment: PaymentId) { /* … */ }
+
+refund(paymentId, customerId)   // ❌ compile error, though both are Strings
+```
+
+- Usually zero cost: boxed when used as a generic, nullable or interface type <!-- .element: class="fragment" -->
+- Works as `@PathVariable` and in JSON: `{ "customer": "c-7" }` <!-- .element: class="fragment" -->
+- Called from Java code? Add `@JvmExposeBoxed`, or Java can't call `refund` <!-- .element: class="fragment" -->
+
+Note:
+~0:45
+
+- Problem #2: fixed
+- Both Strings: Java compiles swapped arguments
+- Fine in controllers + JSON; keep JPA IDs plain
+- Why Java can't call it: the compiler adds a hash to the name (`refund-4h3og0`), so the two `String` overloads can't clash; Java can't type a `-`
+- `@JvmExposeBoxed` (experimental): adds a Java-friendly `refund(CustomerId, PaymentId)`
+- Alternative: `@JvmName("refund")` → Java sees `refund(String, String)`, swaps possible again
+- → "Data is safe. Now the code that uses it: the controllers."
 
 </script>
 </section>
 
 <!-- Null safety: three slides that auto-animate the same code block -->
 <section data-auto-animate data-timing="30">
+<p class="kicker">Step 3 · Services</p>
 <h2>Null safety meets Spring</h2>
 <pre data-id="nullsafe"><code class="kotlin" data-trim data-line-numbers>
 @GetMapping("/customers/{id}")
@@ -212,21 +369,23 @@ fun find(@PathVariable id: Long): CustomerDto {
     return customer.get().toDto()           // 💥 NoSuchElementException
 }
 </code></pre>
-<aside class="notes">~0:30<ul><li>Classic Java-style mistake</li></ul></aside>
+<aside class="notes">~0:30<ul><li>Problem #1, converted line by line: same bug</li><li>The converter doesn't fix design</li></ul></aside>
 </section>
 
 <section data-auto-animate data-timing="30">
+<p class="kicker">Step 3 · Services</p>
 <h2>Null safety meets Spring</h2>
 <pre data-id="nullsafe"><code class="kotlin" data-trim data-line-numbers>
 @GetMapping("/customers/{id}")
 fun find(@PathVariable id: Long): CustomerDto? =
     repository.findByIdOrNull(id)?.toDto()
 </code></pre>
-<p class="fragment small">→ <b>200 OK</b>, empty body. Not what the client wants.</p>
-<aside class="notes">~0:30<ul><li><code>findByIdOrNull</code>: Spring Data extension</li><li><code>null</code> → 200 + empty body, not 404</li><li>Client can't tell "not found"</li></ul></aside>
+<p class="fragment small">→ <b>200 OK</b>, empty body. Our 404 test is red.</p>
+<aside class="notes">~0:30<ul><li><code>findByIdOrNull</code>: Spring Data extension</li><li><code>null</code> → 200 + empty body, not 404</li><li>The test from step 1 catches it</li></ul></aside>
 </section>
 
 <section data-auto-animate data-timing="30">
+<p class="kicker">Step 3 · Services</p>
 <h2>Null safety meets Spring</h2>
 <pre data-id="nullsafe"><code class="kotlin" data-trim data-line-numbers>
 @GetMapping("/customers/{id}")
@@ -235,11 +394,13 @@ fun find(@PathVariable id: Long): ResponseEntity&lt;CustomerDto&gt; =
         ?.let { ResponseEntity.ok(it.toDto()) }
         ?: ResponseEntity.notFound().build()
 </code></pre>
-<aside class="notes">~0:30<ul><li>Null and 404 both explicit</li><li>Q: <code>?: throw ResponseStatusException(NOT_FOUND)</code></li><li>Spring reads your nullability: <code>String?</code> = optional param</li><li>Kotlin reads Spring's: JSpecify, strict, generics included</li></ul></aside>
+<aside class="notes">~0:30<ul><li>Null and 404 both explicit; test green</li><li>Q: <code>?: throw ResponseStatusException(NOT_FOUND)</code></li><li>Spring reads your nullability: <code>String?</code> = optional param</li><li>Kotlin reads Spring's: JSpecify, strict, generics included</li><li>→ "Where did <code>toDto()</code> come from?"</li></ul></aside>
 </section>
 
 <section data-markdown data-separator="^---$">
 <script type="text/template">
+<p class="kicker">Step 3 · Services</p>
+
 ## Extension functions kill duplication
 <!-- .slide: class="dense" data-timing="45" -->
 
@@ -268,10 +429,13 @@ Note:
 - `private`: keeps auto-completion clean; `internal` if shared
 - Q: why not `@HttpExchange`? → HTTP service clients for whole APIs
 - Q: private inline + reified? → fine
+- → "Back to our tests: same trick"
 
 ---
 
-## …and in tests
+<p class="kicker">Step 3 · Services</p>
+
+## …and back in the tests
 <!-- .slide: data-timing="30" -->
 
 ```kotlin
@@ -294,64 +458,11 @@ Note:
 
 - exchange / expectStatus / expectBody in every test
 - Works with MockMvc or a running server
+- → "Next: the CSV import, the ugliest method in the service"
 
 ---
 
-## Type-safe configuration
-<!-- .slide: data-timing="45" -->
-
-```kotlin
-@ConfigurationProperties("app.payments")
-data class PaymentProperties(
-    val baseUrl: URI,
-    val timeout: Duration = Duration.ofSeconds(5),
-    val retries: Int = 3,
-    val apiKey: String,
-)
-```
-
-```yaml
-app:
-  payments:
-    base-url: https://api.example.com
-    # api-key: from env APP_PAYMENTS_APIKEY
-```
-
-Constructor binding + immutable + defaults. No `api-key` → **fails at startup**, not at 3 a.m. <!-- .element: class="fragment small" -->
-
-Note:
-~0:45
-
-- Enable with `@ConfigurationPropertiesScan`
-- No `${VAR}` in YAML: unset → literal text, app starts
-- Env `APP_PAYMENTS_APIKEY` (relaxed binding); missing → startup fails
-
----
-
-## Value classes: type-safe IDs
-<!-- .slide: data-timing="45" -->
-
-```kotlin
-@JvmInline value class CustomerId(val value: String)
-@JvmInline value class PaymentId(val value: String)
-
-fun refund(customer: CustomerId, payment: PaymentId) { /* … */ }
-
-refund(paymentId, customerId)   // ❌ compile error, though both are Strings
-```
-
-- Usually zero cost: boxed when used as a generic, nullable or interface type <!-- .element: class="fragment" -->
-- Works as `@PathVariable` and in JSON: `{ "customer": "c-7" }` <!-- .element: class="fragment" -->
-- Java callers see `refund-4h-3og0(String, String)`: add `@JvmName` or `@JvmExposeBoxed` <!-- .element: class="fragment" -->
-
-Note:
-~0:45
-
-- Both Strings: Java compiles swapped arguments
-- Fine in controllers + JSON; keep JPA IDs plain
-- Java callers: mangled names → `@JvmName` / `@JvmExposeBoxed` (experimental)
-
----
+<p class="kicker">Step 3 · Services</p>
 
 ## Checked exceptions vs lambdas
 <!-- .slide: class="dense" data-timing="45" -->
@@ -393,7 +504,7 @@ fun importCsv(
 
 - No checked exceptions: same behavior, a 500 if a file can't be read <!-- .element: class="fragment" -->
 - `use { }` is try-with-resources as an inline function: it composes <!-- .element: class="fragment" -->
-- Trade-off: nothing tells you `inputStream` throws. Expected failures? Make them types → <!-- .element: class="fragment" -->
+- Trade-off: the compiler no longer tells you `inputStream` can fail <!-- .element: class="fragment" -->
 
 Note:
 ~0:45
@@ -403,9 +514,11 @@ Note:
 - Same behavior: a 500 either way
 - Honest: the check is gone, the failure isn't
 - Q: why not JSON? → Jackson 3 exceptions are unchecked
-- Bridge: malformed rows are expected → next slide
+- → "Expected failures as types: the payment outcomes"
 
 ---
+
+<p class="kicker">Step 3 · Services</p>
 
 ## Sealed results: exhaustive `when`
 <!-- .slide: data-timing="45" -->
@@ -431,12 +544,16 @@ New case added? **Every `when` fails to compile** until it's handled. <!-- .elem
 Note:
 ~0:45
 
+- Problem #4: fixed
 - Expected failures as types, exceptions for the unexpected
 - `ok` / `status` / `badRequest`: static imports
 - Nested-class import is needed
 - `ResponseEntity<Any>`, not `<*>`
+- → "The service still has the noisiest Java file of all: security config"
 
 ---
+
+<p class="kicker">Step 3 · Services</p>
 
 ## Kotlin DSLs in Spring
 <!-- .slide: data-timing="60" -->
@@ -462,8 +579,11 @@ Note:
 
 - The `invoke` import makes `http { }` compile
 - IDE often doesn't suggest it: most common question
+- → "Same style for routes and beans"
 
 ---
+
+<p class="kicker">Step 3 · Services</p>
 
 ## More DSLs: routes, beans, tests
 <!-- .slide: class="dense" data-timing="45" -->
@@ -515,7 +635,7 @@ class AppConfig
 
 - `router { }`: functional endpoints in **MVC**, no annotations, routes in one place <!-- .element: class="fragment" -->
 - `BeanRegistrarDsl`: new in Spring 7, conditional beans as plain code <!-- .element: class="fragment" -->
-- MockMvc DSL: request and expectations read top to bottom <!-- .element: class="fragment" -->
+- MockMvc DSL: the one from step 1, request and expectations top to bottom <!-- .element: class="fragment" -->
 
 Note:
 ~0:45
@@ -523,8 +643,11 @@ Note:
 - `router { }` is MVC; `coRouter { }` is WebFlux only
 - `BeanRegistrarDsl` via `@Import`; replaces deprecated `beans { }`
 - MockMvc DSL: import `servlet.post`, `get`, …
+- → "Services converted. Now the slow endpoint."
 
 ---
+
+<p class="kicker">Step 4 · Concurrency</p>
 
 ## Coroutines: async that reads like sync
 <!-- .slide: data-timing="90" -->
@@ -549,13 +672,17 @@ suspend fun fetch(id: Long): CustomerDto =
 Note:
 ~1:30
 
+- The overview page: two calls in a row, the slowest endpoint
 - Suspend handlers run on `Dispatchers.Unconfined`
 - Blocking calls in `async` → sequential (2 × 500 ms = 1 s)
 - Timeout must stop blocking I/O → `runInterruptible(Dispatchers.IO)`
 - `coroutineScope` cancels siblings; `supervisorScope` doesn't
 - Boot 4 MVC: `spring-boot-starter-webclient` + `kotlinx-coroutines-reactor`
+- → "But Java has virtual threads now. Which one?"
 
 ---
+
+<p class="kicker">Step 4 · Concurrency</p>
 
 ## Coroutines vs virtual threads
 <!-- .slide: data-timing="60" -->
@@ -581,45 +708,11 @@ Note:
 - Lost back-pressure → `limitedParallelism(n)` for the DB pool
 - `spring.threads.virtual.enabled` alone doesn't parallelize `async`
 - Structured concurrency: final in JDK 28
+- → "Not everything went smoothly. What bit us."
 
 ---
 
-## Testing
-<!-- .slide: class="dense" data-timing="90" -->
-
-```kotlin
-@WebMvcTest(CustomerController::class)
-class CustomerControllerTest(
-    val mockMvc: MockMvc,
-    @MockkBean val repository: CustomerRepository,
-) {
-    @Test
-    fun `returns 404 when customer does not exist`() {
-        every { repository.findByIdOrNull(42) } returns null
-
-        mockMvc.get("/customers/42")
-            .andExpect { status { isNotFound() } }
-    }
-}
-```
-
-- Backtick names → readable test reports <!-- .element: class="fragment" -->
-- **MockK** (+ `springmockk`) instead of Mockito: handles `final`, objects, coroutines <!-- .element: class="fragment" -->
-- Constructor injection in tests, mocks included: no `@Autowired`, no `lateinit` <!-- .element: class="fragment" -->
-- Fixtures without builders: default args → `aCustomer(vip = true)` <!-- .element: class="fragment" -->
-
-<p class="muted small"><code>spring.test.constructor.autowire.mode=all</code> in <code>junit-platform.properties</code></p>
-
-Note:
-~1:30
-
-- Fixture: `aCustomer(name = "Ada", vip = false)`
-- Boot 4: `@WebMvcTest` in `spring-boot-starter-webmvc-test`, new package
-- Stubbing `findByIdOrNull` works; fallback: stub `findById`
-- No `@Autowired`: `constructor.autowire.mode=all`
-- `@MockkBean` on a constructor `val`: keep the `val`
-
----
+<p class="kicker">Step 5 · What bit us</p>
 
 ## Pitfalls: Spring & JPA
 <!-- .slide: data-timing="60" -->
@@ -632,7 +725,7 @@ Note:
 Note:
 ~1:00
 
-- War story here
+- TODO: war story here (one real incident, 30 s)
 - kapt: the config processor is a Java annotation processor
 - Without kapt: silent, no metadata; runtime fine, IDE hints gone
 - With kapt: defaults wrong (`retries` shows 0)
@@ -640,12 +733,13 @@ Note:
 
 ---
 
+<p class="kicker">Step 5 · What bit us</p>
+
 ## Pitfalls: coroutines & migration
 <!-- .slide: data-timing="60" -->
 
 - **Platform types** (`String!`) from your own Java code and un-annotated libraries bypass null safety <!-- .element: class="fragment" -->
 - `runCatching { }` / `catch (e: Exception)` around suspend calls swallows `CancellationException` <!-- .element: class="fragment" -->
-- Blocking calls inside coroutines block the thread: `withContext(Dispatchers.IO)` <!-- .element: class="fragment" -->
 - Lombok in a mixed module: Kotlin can't see generated getters → `kotlin("plugin.lombok")` <!-- .element: class="fragment" -->
 - Team ramp-up: idiomatic Kotlin ≠ Java with fewer semicolons <!-- .element: class="fragment" -->
 
@@ -658,46 +752,56 @@ Note:
 - Fix: catch, then `ensureActive()`; no library helper
 - detekt: `SuspendFunSwallowedCancellation`
 - Lombok: Kotlin compiles first → Lombok plugin
+- → "So, the road we took, in one picture"
 
 ---
 
-## Migration strategy
-<!-- .slide: data-timing="60" -->
+## The road we took
+<!-- .slide: data-timing="30" -->
 
 <div class="flow">
 <span>Tests in Kotlin</span><b>→</b><span>New code in Kotlin</span><b>→</b><span>DTOs &amp; config</span><b>→</b><span>Services</span><b>→</b><span>Convert on touch</span>
 </div>
 
-- Java and Kotlin live in the **same module** (Lombok? add `kotlin("plugin.lombok")`) <!-- .element: class="fragment" -->
-- Start with tests: low risk, high learning <!-- .element: class="fragment" -->
+- Java and Kotlin live in the **same module** the whole way <!-- .element: class="fragment" -->
 - IntelliJ's Java → Kotlin converter is a *starting point*, not the end result <!-- .element: class="fragment" -->
 - Agree on a style guide early (ktlint / detekt) <!-- .element: class="fragment" -->
 
 Note:
-~1:00
+~0:30
 
+- Recap of the talk's order; no big-bang rewrite
 - Lombok modules: Kotlin Lombok plugin, or delombok on touch
+- → "And the four problems from the start?"
 
 ---
 
 <div class="title-slide">
 <div>
 
-# Takeaways
-<!-- .slide: data-timing="30" -->
+# The service, now
+<!-- .slide: data-timing="45" -->
 
-**Kotlin + Spring Boot is production-ready and first-class** <!-- .element: class="fragment" -->
+<ul class="small">
+<li class="fragment">Missing customer → <code>Customer?</code>, the compiler makes you handle it</li>
+<li class="fragment">Swapped IDs → compile error</li>
+<li class="fragment">Missing API key → fails at startup</li>
+<li class="fragment">New payment outcome → every <code>when</code> fails to compile</li>
+</ul>
 
-Less code, fewer NPEs, better DSLs <!-- .element: class="fragment" -->
-
-Adopt incrementally: Java interop makes it low-risk <!-- .element: class="fragment" -->
+**Cheaper to change. One file at a time.** <!-- .element: class="fragment" -->
 
 </div>
 <img src="images/kodee-sharing.svg" alt="Kodee, the Kotlin mascot, holding a heart" />
 </div>
 
 Note:
-~0:30
+~0:45
+
+- Open with: "Java made memory errors impossible. Kotlin turns many Java errors into compile errors, as long as you stay on the Kotlin side."
+- Callback to "The service" slide: same four problems
+- Bugs moved from production to the compiler and to startup
+- Kotlin + Spring Boot is first-class; Java interop makes adopting it low-risk
 
 ---
 
@@ -706,14 +810,17 @@ Note:
 
 # Questions?
 
+<div class="contact">
 <div class="share">
-<img class="qr" src="images/qr-slides.svg" alt="QR code linking to the slides" />
-<p class="small">Slides: <a href="https://barbulescu.github.io/kotlin-on-backend/">barbulescu.github.io/kotlin-on-backend</a><br />Repo: <a href="https://github.com/barbulescu/kotlin-on-backend">github.com/barbulescu/kotlin-on-backend</a></p>
+<figure><img class="qr" src="images/qr-slides.svg" alt="QR code linking to the slides" /><figcaption>Slides</figcaption></figure>
+<figure><img class="qr" src="images/qr-linkedin.svg" alt="QR code linking to my LinkedIn profile" /><figcaption>LinkedIn</figcaption></figure>
+</div>
+<p class="small">Slides: <a href="https://barbulescu.github.io/kotlin-on-backend/">barbulescu.github.io/kotlin-on-backend</a><br />Repo: <a href="https://github.com/barbulescu/kotlin-on-backend">github.com/barbulescu/kotlin-on-backend</a><br />LinkedIn: <a href="https://www.linkedin.com/in/marius-barbulescu-021a898/">linkedin.com/in/marius-barbulescu-021a898</a></p>
 </div>
 
 <p class="muted small"><a href="https://spring.io/guides/tutorials/spring-boot-kotlin">spring.io/guides/tutorials/spring-boot-kotlin</a><br /><a href="https://kotlinlang.org/docs/jvm-get-started-spring-boot.html">kotlinlang.org/docs/jvm-get-started-spring-boot.html</a></p>
 </div>
-<img src="images/kodee-jumping.svg" alt="Kodee, the Kotlin mascot, jumping" />
+<img class="kodee-low" src="images/kodee-jumping.svg" alt="Kodee, the Kotlin mascot, jumping" />
 </div>
 
 Note:
