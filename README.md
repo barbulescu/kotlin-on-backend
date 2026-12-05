@@ -17,6 +17,40 @@ PDF export: open `slides.html?print-pdf` in Chrome and print to PDF.
 Slides are Markdown inside `<script type="text/template">` blocks; slides are separated by `---`,
 speaker notes start with `Note:`.
 
+## Try it live
+
+The code from the slides is a runnable Spring Boot 4.2 / Kotlin 2.4 app in `src/`.
+You need JDK 25 and Docker or Podman (for Testcontainers); nothing else.
+
+```bash
+./gradlew test          # web slices with MockK, plus an e2e test: HTTP → controller → JPA → PostgreSQL
+./gradlew bootTestRun   # the app on :8080, PostgreSQL in a container
+```
+
+```bash
+curl -X POST localhost:8080/customers -H 'Content-Type: application/json' -d '{"name":"Ada"}'
+curl -X POST localhost:8080/customers/1/orders -H 'Content-Type: application/json' -d '{"item":"Keyboard","amount":49.90}'
+curl localhost:8080/customers/1/overview
+curl -X POST localhost:8080/payments -H 'Content-Type: application/json' -d '{"customer":"c-7","amount":5000}'   # 402
+```
+
+| Slide | Code |
+|---|---|
+| Kotlin next to Java | `build.gradle.kts` |
+| Tests, MockMvc DSL | `CustomerControllerTest`, `PaymentControllerTest` |
+| Data classes, extensions | `customer/CustomerDto.kt` |
+| Type-safe configuration, value classes | `payment/Payments.kt` |
+| Null safety, checked exceptions | `customer/CustomerController.kt` |
+| `…and back in the tests` | `CustomerE2ETest` |
+| Sealed results | `payment/PaymentController.kt` |
+| More DSLs: routes, beans | `AppConfig.kt` |
+| Coroutines | `overview/OverviewController.kt` |
+
+The missing `api-key` failing at startup: `./gradlew bootTestRun --args='--spring.profiles.active=prod'`.
+The Spring Security DSL slide is not part of the app: it needs an OAuth2 issuer.
+
+## Credits
+
 The favicon and the title slide image are Kodee, the Kotlin mascot, from the official
 [Kotlin brand assets](https://kotlinlang.org/docs/kotlin-brand-assets.html#kotlin-mascot)
 ("petite" and "waving" variants, unmodified), used under the

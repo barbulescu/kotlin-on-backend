@@ -1,0 +1,3 @@
+app:
+  payments:
+    api-key: dev-not-a-secret

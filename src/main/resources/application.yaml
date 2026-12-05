@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: kotlin-on-backend
+  profiles:
+    default: dev   # FakePayments; set SPRING_PROFILES_ACTIVE=prod to see the missing api-key fail at startup
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate   # Flyway owns the schema
+
+app:
+  payments:
+    base-url: https://api.example.com
+    # api-key: from env APP_PAYMENTS_APIKEY
