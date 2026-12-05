@@ -101,8 +101,8 @@ Note:
 <div class="fragment">
 
 > "The Spring Framework provides first-class support for Kotlin and lets developers write Kotlin applications almost as if the Spring Framework was a native Kotlin framework."
->
-> — [Spring Framework reference, Kotlin](https://docs.spring.io/spring-framework/reference/languages/kotlin.html)
+
+<p class="muted small"><a href="https://docs.spring.io/spring-framework/reference/languages/kotlin.html">Spring Framework reference, Kotlin</a></p>
 
 <p class="small">Spring Boot 4 / Spring Framework 7 build on <b>Kotlin 2.x</b> and <b>JSpecify</b> null-safety annotations.</p>
 
@@ -234,9 +234,9 @@ Now it's standard, strict by default, and covers generics.</aside>
 <!-- .slide: class="dense" -->
 
 ```kotlin
-fun Customer.toDto() = CustomerDto(id = requireNotNull(id), name = name, email = email)
+private fun Customer.toDto() = CustomerDto(id = requireNotNull(id), name = name, email = email)
 
-inline fun <reified T : Any> RestClient.getJson(
+private inline fun <reified T : Any> RestClient.getJson(
     uri: String, vararg uriVariables: Any,
 ): T =
     get().uri(uri, *uriVariables)
@@ -249,18 +249,22 @@ val customer = customerApi.getJson<CustomerDto>("/customers/{id}", id)
 
 - Mappers without `CustomerMapper` classes; Spring ships many: `findByIdOrNull`, `body<T>()` <!-- .element: class="fragment" -->
 - `reified` keeps the type at runtime: no `ParameterizedTypeReference`, no `Class<T>` <!-- .element: class="fragment" -->
-- Keep them **close to where they're used**, not in a giant `Extensions.kt` <!-- .element: class="fragment" -->
+- Keep them **close to where they're used** and `private`, not in a giant `Extensions.kt` <!-- .element: class="fragment" -->
 
 Note:
 ~0:45. Real-world tip: the same builder chain is repeated across every client.
 Wrap it once per project; the call sites read like the intent.
+If someone asks "why not @HttpExchange?": for a whole client API, Boot 4's HTTP service clients (@ImportHttpServices, base URL in config) are the better fit.
+The extension is for ad-hoc calls and shows the language feature.
+private: extensions show up in auto-completion for every RestClient/Customer in scope. Private keeps them in this file; internal if the module shares them.
+private inline + reified is fine: only public inline functions are restricted from touching private members.
 
 ---
 
 ## …and in tests
 
 ```kotlin
-inline fun <reified T : Any> RestTestClient.getOk(
+private inline fun <reified T : Any> RestTestClient.getOk(
     uri: String, vararg uriVariables: Any,
 ): T =
     get().uri(uri, *uriVariables)
@@ -296,36 +300,40 @@ data class PaymentProperties(
 app:
   payments:
     base-url: https://api.example.com
-    api-key: ${PAYMENTS_API_KEY}
+    # api-key: from env APP_PAYMENTS_APIKEY
 ```
 
-Constructor binding + immutable + defaults. Missing `api-key` → **fails at startup**, not at 3 a.m. <!-- .element: class="fragment small" -->
+Constructor binding + immutable + defaults. No `api-key` → **fails at startup**, not at 3 a.m. <!-- .element: class="fragment small" -->
 
 Note:
 ~0:45. Enable with @ConfigurationPropertiesScan.
+Secrets: don't write api-key: ${PAYMENTS_API_KEY} in YAML. If the variable is unset, Boot keeps the placeholder text
+and the app starts with apiKey = "${PAYMENTS_API_KEY}" (verified on Boot 4.2). Leave the key out of YAML:
+relaxed binding reads APP_PAYMENTS_APIKEY from the environment, and if it's missing, startup fails on the non-null parameter (verified).
 
 ---
 
 ## Value classes: type-safe IDs
 
 ```kotlin
-@JvmInline value class CustomerId(val value: Long)
+@JvmInline value class CustomerId(val value: String)
 @JvmInline value class PaymentId(val value: String)
 
 fun refund(customer: CustomerId, payment: PaymentId) { /* … */ }
 
-refund(paymentId, customerId)   // ❌ compile error
+refund(paymentId, customerId)   // ❌ compile error, though both are Strings
 ```
 
 - Usually zero cost: boxed when used as a generic, nullable or interface type <!-- .element: class="fragment" -->
-- Works as `@PathVariable` and in JSON: `{ "customer": 7 }` <!-- .element: class="fragment" -->
-- Java callers see `refund-HbXWxIs(long, String)`: add `@JvmName` or `@JvmExposeBoxed` <!-- .element: class="fragment" -->
+- Works as `@PathVariable` and in JSON: `{ "customer": "c-7" }` <!-- .element: class="fragment" -->
+- Java callers see `refund-4h-3og0(String, String)`: add `@JvmName` or `@JvmExposeBoxed` <!-- .element: class="fragment" -->
 
 Note:
-~0:45. Value classes: fine in controllers and Jackson (verified on Boot 4.2);
+~0:45. Both IDs are Strings on purpose: in Java, refund(String customerId, String paymentId) compiles with the arguments swapped. Kotlin catches it at zero runtime cost.
+Value classes: fine in controllers and Jackson (verified on Boot 4.2);
 JPA support is limited, keep entity IDs plain.
 Java interop: functions taking value classes get mangled JVM names, so Java code in the same module can't call them.
-That matters for the "migrate incrementally" story. Fixes: @JvmName("refund") gives an unmangled refund(long, String);
+That matters for the "migrate incrementally" story. Fixes: @JvmName("refund") gives an unmangled refund(String, String);
 @JvmExposeBoxed (on the function and the value class) adds a Java-callable overload taking CustomerId/PaymentId.
 @JvmExposeBoxed is still experimental in Kotlin 2.4: needs @OptIn(ExperimentalStdlibApi::class).
 
@@ -361,9 +369,9 @@ public List<CustomerDto> importCsv(
 @PostMapping("/customers/import")
 fun importCsv(
     @RequestParam files: List<MultipartFile>,
-): List<CustomerDto> =
-    files.flatMap { it.inputStream.use(csv::read) }
-        .map(customers::create)
+): List<CustomerDto> = files
+    .flatMap { it.inputStream.use(csv::read) }
+    .map(customers::create)
 ```
 
 </div>
@@ -429,12 +437,69 @@ fun filterChain(http: HttpSecurity): SecurityFilterChain {
 }
 ```
 
-Also: `router { }` for MVC functional endpoints, the MockMvc DSL, `BeanRegistrarDsl` <!-- .element: class="fragment small" -->
-
 Note:
 ~1:00. The invoke import is what makes http { } compile, and the IDE often doesn't offer it: most common question about this DSL.
-Routing: router { } from org.springframework.web.servlet.function for MVC; coRouter { } (suspend handlers) is WebFlux only.
-MockMvc DSL: mockMvc.get("/x") { ... }.andExpect { status { isOk() } }. BeanRegistrarDsl: programmatic bean registration, new in Spring 7.
+
+---
+
+## More DSLs: routes, beans, tests
+<!-- .slide: class="dense" -->
+
+<div class="cols">
+<div>
+
+```kotlin
+@Bean
+fun routes(handler: CustomerHandler) = router {
+    "/customers".nest {
+        GET("/{id}", handler::find)
+        POST(handler::create)
+    }
+}
+```
+
+```kotlin
+mockMvc.post("/customers") {
+    contentType = APPLICATION_JSON
+    content = """{ "name": "Ada" }"""
+}.andExpect {
+    status { isCreated() }
+    jsonPath("$.name") { value("Ada") }
+}
+```
+
+</div>
+<div>
+
+```kotlin
+class AppBeans : BeanRegistrarDsl({
+    registerBean<CustomerHandler>()
+    profile("dev") {
+        registerBean { FakePayments() }
+    }
+    profile("!dev") {
+        registerBean { StripePayments(bean()) }
+    }
+})
+
+@Configuration
+@Import(AppBeans::class)
+class AppConfig
+```
+
+</div>
+</div>
+
+- `router { }`: functional endpoints in **MVC**, no annotations, routes in one place <!-- .element: class="fragment" -->
+- `BeanRegistrarDsl`: new in Spring 7, conditional beans as plain code <!-- .element: class="fragment" -->
+- MockMvc DSL: request and expectations read top to bottom <!-- .element: class="fragment" -->
+
+Note:
+~0:45. All three compile against Spring Framework 7.1.
+router { } is org.springframework.web.servlet.function.router: handlers are (ServerRequest) -> ServerResponse. coRouter { } (suspend handlers) is WebFlux only.
+BeanRegistrarDsl is org.springframework.beans.factory.BeanRegistrarDsl, registered with @Import. bean() resolves a dependency by type.
+It replaces the old beans { } DSL (BeanDefinitionDsl), deprecated in Spring 7.
+MockMvc DSL: import org.springframework.test.web.servlet.post (and get, put, ...). APPLICATION_JSON is a static import from MediaType.
 
 ---
 
@@ -463,6 +528,7 @@ Verified on Boot 4.2: two 500 ms Thread.sleep calls in async took ~1 s, both on 
 Cancelling a coroutine doesn't interrupt a blocking call: use runInterruptible(Dispatchers.IO) { ... } when a timeout must actually stop blocking I/O.
 coroutineScope: one failure cancels the siblings. supervisorScope: siblings survive, handle each failure yourself.
 Flow<T> return types stream responses.
+Boot 4 dependencies for this slide in an MVC app: spring-boot-starter-webclient (WebClient is its own starter now) and kotlinx-coroutines-reactor (needed for suspend handlers).
 
 ---
 
@@ -476,12 +542,18 @@ Flow<T> return types stream responses.
 | Cancellation | ✅ cooperative | interrupt-based |
 | Best for | Reactive stacks, fan-out calls | Classic MVC + JDBC apps |
 
-They're not rivals: **coroutines can run on virtual threads.** <!-- .element: class="fragment" -->
+**Pick one per service.** Coroutines fanning out over blocking calls? A virtual-thread dispatcher beats `Dispatchers.IO` <!-- .element: class="fragment" -->
 
 <p class="muted small">¹ Final in JDK 28 (JEP 543, March 2027)</p>
 
 Note:
-~1:00. Coroutines on virtual threads: Executors.newVirtualThreadPerTaskExecutor().asCoroutineDispatcher().
+~1:00. Default advice: one model per service. MVC + JDBC on virtual threads, or coroutines with a non-blocking client.
+The exception: coroutines fanning out over blocking calls (RestClient, JDBC). Executors.newVirtualThreadPerTaskExecutor().asCoroutineDispatcher()
+(no built-in one in kotlinx.coroutines; close it on shutdown). Measured on Boot 4.2 / JDK 25: 200 parallel 500 ms blocking calls
+took 0.5 s on the virtual-thread dispatcher, 2.0 s on Dispatchers.IO (64 threads by default, so 4 waves).
+Careful: those 64 threads were also back-pressure. Unbounded virtual threads all hit the 10-connection Hikari pool -> limitedParallelism(n) or a Semaphore.
+A coroutine resumes on a new virtual thread after each suspension (verified): normal for coroutines, but not "one virtual thread per task".
+spring.threads.virtual.enabled=true alone doesn't fix the previous slide: suspend handlers run on Dispatchers.Unconfined, so blocking calls in async stay sequential.
 MVC on virtual threads: spring.threads.virtual.enabled=true.
 Structured concurrency is still preview through JDK 27; JEP 543 finalizes it in JDK 28.
 
@@ -515,6 +587,7 @@ class CustomerControllerTest(
 
 Note:
 ~1:30. Fixture example: fun aCustomer(name: String = "Ada", vip: Boolean = false) = Customer(...)
+Boot 4: @WebMvcTest moved to spring-boot-starter-webmvc-test, package org.springframework.boot.webmvc.test.autoconfigure. Old imports don't compile.
 findByIdOrNull is an extension function: MockK records through its body (findById -> Optional), and the stub works (verified: 404 on Boot 4.2).
 If that ever gets flaky, stub what it calls: every { repository.findById(42) } returns Optional.empty().
 Without @Autowired this relies on spring.test.constructor.autowire.mode=all
@@ -534,6 +607,12 @@ springmockk replaces the bean, and the constructor parameter receives that mock.
 Note:
 ~1:00. This is where the real-world experience goes. Add a war story if you have one.
 spring-boot-configuration-processor is a Java annotation processor; the Boot 4.2 Kotlin docs still say to use kapt for it.
+javac never sees Kotlin sources, and KSP can't run Java annotation processors. Verified on Boot 4.2:
+annotationProcessor(...) without kapt: build succeeds, no warning, no metadata. Silent.
+Without metadata: runtime binding is unaffected; only IDE completion/docs for your own app.* keys are lost (spring.* keys ship in the Boot jars).
+With kapt: KDoc becomes the description, but Kotlin constructor defaults are lost: retries = 3 shows as default 0, timeout = 5s shows none.
+Advice: a few properties classes -> skip kapt (slower builds, maintenance mode), add META-INF/additional-spring-configuration-metadata.json by hand if you want hints.
+A library or starter others configure -> keep kapt and fix the defaults in the additional metadata file.
 
 ---
 
@@ -547,7 +626,13 @@ spring-boot-configuration-processor is a Java annotation processor; the Boot 4.2
 
 Note:
 ~1:00. Platform types: Spring's API is JSpecify-annotated now, but your own Java code isn't. Exactly the situation during a migration.
-CancellationException: rethrow it, or catch narrower exceptions. Otherwise timeouts and cancellation silently stop working.
+CancellationException: after a swallowed cancellation the code keeps running (isActive=false), zombie work nobody waits for (verified, coroutines 1.11).
+Don't blindly rethrow every CancellationException: runCatching { withTimeout(...) { } } catches a TimeoutCancellationException while your coroutine is still active.
+Rethrown out of launch, it's treated as normal cancellation: nothing logs it.
+The right question is "is my coroutine still active?": catch, then currentCoroutineContext().ensureActive().
+No runSuspendCatching in kotlinx.coroutines (checked 1.11). Two lines in your code:
+suspend inline fun <T> runSuspendCatching(block: () -> T): Result<T> = runCatching(block).also { currentCoroutineContext().ensureActive() }
+Enforce it: detekt's SuspendFunSwallowedCancellation rule (coroutines rule set), enable it explicitly.
 Lombok: Kotlin compiles before Java, so Lombok-generated getters/constructors don't exist yet; the Kotlin Lombok plugin reads the annotations (verified).
 
 ---
