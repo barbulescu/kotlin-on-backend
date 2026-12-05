@@ -32,6 +32,7 @@
   .reveal :is(p, li, td) code { font-size: 0.85em; }
   .reveal .dense :is(ul, p) { font-size: 0.75em; }
   .reveal .dense pre { font-size: 0.45em; }
+  .reveal .dense p.small { font-size: 0.55em; }
   .reveal blockquote { font-size: 0.8em; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
   .cols > div { min-width: 0; }
@@ -230,6 +231,7 @@ Now it's standard, strict by default, and covers generics.</aside>
 <section data-markdown data-separator="^---$">
 <script type="text/template">
 ## Extension functions kill duplication
+<!-- .slide: class="dense" -->
 
 ```kotlin
 fun Customer.toDto() = CustomerDto(id = requireNotNull(id), name = name, email = email)
@@ -457,7 +459,7 @@ class CustomerControllerTest(
 - Constructor injection in tests, mocks included: no `@Autowired`, no `lateinit` <!-- .element: class="fragment" -->
 - Fixtures without builders: default args → `aCustomer(vip = true)` <!-- .element: class="fragment" -->
 
-<p class="muted small">Constructor injection: <code>spring.test.constructor.autowire.mode=all</code> in <code>junit-platform.properties</code></p>
+<p class="muted small"><code>spring.test.constructor.autowire.mode=all</code> in <code>junit-platform.properties</code></p>
 
 Note:
 ~1:30. Fixture example: fun aCustomer(name: String = "Ada", vip: Boolean = false) = Customer(...)
