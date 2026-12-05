@@ -382,10 +382,10 @@
 				var connectionStatus = document.querySelector( '#connection-status' );
 
 				var SPEAKER_LAYOUTS = {
+					'tall': 'Tall',
 					'notes-first': 'Notes first',
 					'default': 'Default',
 					'wide': 'Wide',
-					'tall': 'Tall',
 					'notes-only': 'Notes only'
 				};
 
