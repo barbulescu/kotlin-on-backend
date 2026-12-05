@@ -754,7 +754,9 @@ Note:
 - War story (on the last bullet): new project, a Java team writing Kotlin
 - First months: Java with Kotlin syntax: `lateinit` everywhere, `companion object` as a static bucket, `var` instead of `val`
 - It compiled and it worked, but none of the safety from this talk showed up
-- Took a while to move past that (TODO: what helped most?)
+- What got us past it:
+  - Copilot skills for clean code, idiomatic Kotlin and Spring Boot: the assistant suggests Kotlin, not Java
+  - Automatic checks in the build: detekt for code smells, Konsist for project conventions
 - → "So, the road we took, in one picture"
 
 ---
@@ -768,7 +770,7 @@ Note:
 
 - Java and Kotlin live in the **same module** the whole way <!-- .element: class="fragment" -->
 - IntelliJ's Java → Kotlin converter is a *starting point*, not the end result <!-- .element: class="fragment" -->
-- Agree on a style guide early (ktlint / detekt) <!-- .element: class="fragment" -->
+- Agree on a style guide early, and let the build enforce it (detekt, Konsist) <!-- .element: class="fragment" -->
 
 Note:
 ~0:30
