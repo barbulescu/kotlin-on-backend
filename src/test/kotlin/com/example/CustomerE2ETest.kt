@@ -17,7 +17,9 @@ import org.springframework.test.web.servlet.client.RestTestClient
 import org.springframework.test.web.servlet.client.expectBody
 import java.math.BigDecimal
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 // Slide "Tests: low risk, high learning": nothing mocked, so it survives the Java → Kotlin conversion
 @E2ETest
@@ -29,9 +31,9 @@ class CustomerE2ETest(
 
     @Test
     fun `finds a stored customer`() {
-        val ada = customers.save(aCustomer())
+        val adaId = assertNotNull(customers.save(aCustomer()).id)
 
-        val found = client.getOk<CustomerDto>("/customers/{id}", ada.id!!)
+        val found = client.getOk<CustomerDto>("/customers/{id}", adaId)
 
         assertEquals("Ada", found.name)
     }
@@ -84,7 +86,7 @@ class CustomerE2ETest(
             .exchange()
             .expectStatus().isOk()
             .expectBody<List<CustomerDto>>()
-            .returnResult().responseBody!!
+            .returnResult().responseBody ?: fail("Empty response body")
 
         assertEquals(listOf("Grace" to "grace@example.com", "Linus" to null), imported.map { it.name to it.email })
         val stored = jdbc.sql("select count(*) from customer where id in (:ids)")
@@ -120,7 +122,7 @@ private inline fun <reified T : Any> RestTestClient.getOk(uri: String, vararg ur
         .exchange()
         .expectStatus().isOk()
         .expectBody<T>()
-        .returnResult().responseBody!!
+        .returnResult().responseBody ?: fail("Empty response body")
 
 private inline fun <reified T : Any> RestTestClient.postCreated(uri: String, body: Any, vararg uriVariables: Any): T =
     post().uri(uri, *uriVariables)
@@ -129,4 +131,4 @@ private inline fun <reified T : Any> RestTestClient.postCreated(uri: String, bod
         .exchange()
         .expectStatus().isCreated()
         .expectBody<T>()
-        .returnResult().responseBody!!
+        .returnResult().responseBody ?: fail("Empty response body")

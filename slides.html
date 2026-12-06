@@ -214,8 +214,8 @@ Note:
 class CustomerE2ETest(val client: RestTestClient, val customers: CustomerRepository) {
     @Test
     fun `finds a stored customer`() {
-        val ada = customers.save(aCustomer())
-        assertEquals("Ada", client.getOk<CustomerDto>("/customers/{id}", ada.id!!).name)
+        val adaId = assertNotNull(customers.save(aCustomer()).id)
+        assertEquals("Ada", client.getOk<CustomerDto>("/customers/{id}", adaId).name)
     }
 
     @Test
@@ -228,7 +228,7 @@ private fun aCustomer(name: String = "Ada", email: String? = null) = Customer(na
 
 private inline fun <reified T : Any> RestTestClient.getOk(uri: String, vararg uriVariables: Any): T =
     get().uri(uri, *uriVariables).exchange().expectStatus().isOk()
-        .expectBody<T>().returnResult().responseBody!!
+        .expectBody<T>().returnResult().responseBody ?: fail("Empty response body")
 ```
 
 - Nothing mocked: the test pins **behavior**, so it survives the Java → Kotlin conversion unchanged <!-- .element: class="fragment" -->
@@ -244,6 +244,7 @@ Note:
 - `RestTestClient` is new in Spring Framework 7: same API for MockMvc or a running server
 - Fixture: `aCustomer(email = "ada@example.com")`, no builder class
 - `getOk`: `reified` keeps the type, no `ParameterizedTypeReference`; more in step 3
+- No `!!`, not even in tests: `assertNotNull` returns the value (contract), `?: fail(...)` is `Nothing`; a null fails with a message, not an NPE
 - No `@Autowired`: `spring.test.constructor.autowire.mode=all` in `junit-platform.properties`
 - The 404 test pins the bug we'll meet in a few slides
 - Slice tests still have a place: MockK (+ `springmockk`) instead of Mockito, handles `final`, objects, coroutines
