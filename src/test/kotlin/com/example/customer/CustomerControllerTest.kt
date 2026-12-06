@@ -28,14 +28,16 @@ class CustomerControllerTest(
 
     @Test
     fun `creates a customer`() {
-        every { customers.create(NewCustomer("Ada")) } returns CustomerDto(id = 1, name = "Ada")
+        val name = "Ada"
+        every { customers.create(NewCustomer(name)) } returns CustomerDto(id = 1, name = name)
 
+        // Slide "More DSLs": a string template builds the JSON
         mockMvc.post("/customers") {
             contentType = APPLICATION_JSON
-            content = """{ "name": "Ada" }"""
+            content = """{ "name": "$name" }"""
         }.andExpect {
             status { isCreated() }
-            jsonPath("$.name") { value("Ada") }
+            jsonPath("$.name") { value(name) }
         }
     }
 }

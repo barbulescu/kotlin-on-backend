@@ -628,12 +628,13 @@ fun routes(handler: CustomerHandler) = router {
 ```
 
 ```kotlin
+val name = "Ada"
 mockMvc.post("/customers") {
     contentType = APPLICATION_JSON
-    content = """{ "name": "Ada" }"""
+    content = """{ "name": "$name" }"""
 }.andExpect {
     status { isCreated() }
-    jsonPath("$.name") { value("Ada") }
+    jsonPath("$.name") { value(name) }
 }
 ```
 
@@ -669,6 +670,9 @@ Note:
 - `router { }` is MVC; `coRouter { }` is WebFlux only
 - `BeanRegistrarDsl` via `@Import`; replaces deprecated `beans { }`
 - MockMvc DSL: import `servlet.post`, `get`, …
+- String templates in raw strings: custom JSON in one line; Java has text blocks but no interpolation (String Templates withdrawn after JDK 22), so `.formatted()` with `%s`
+- `$` in the JSON itself (`$ref`, `$schema`)? `${'$'}`, or Kotlin 2.2 multi-dollar: `$$"""{ "$ref": "$$name" }"""`
+- No escaping: a `"` in a value breaks the JSON; beyond test literals, post the DTO
 - → "Services converted. Now the slow endpoint."
 
 ---
