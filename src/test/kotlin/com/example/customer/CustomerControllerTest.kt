@@ -10,7 +10,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 
-// Slide "Tests: low risk, high learning": a web slice, no database
+// Slide "More DSLs": the MockMvc DSL in a web slice, no database
 @WebMvcTest(CustomerController::class)
 class CustomerControllerTest(
     val mockMvc: MockMvc,

@@ -37,13 +37,12 @@ curl -X POST localhost:8080/payments -H 'Content-Type: application/json' -d '{"c
 | Slide | Code |
 |---|---|
 | Kotlin next to Java | `build.gradle.kts` |
-| Tests, MockMvc DSL | `CustomerControllerTest`, `PaymentControllerTest` |
+| Tests: low risk, high learning | `CustomerE2ETest`, `E2ETest` |
 | Data classes, extensions | `customer/CustomerDto.kt` |
 | Type-safe configuration, value classes | `payment/Payments.kt` |
 | Null safety, checked exceptions | `customer/CustomerController.kt` |
-| `…and back in the tests` | `CustomerE2ETest` |
 | Sealed results | `payment/PaymentController.kt` |
-| More DSLs: routes, beans | `AppConfig.kt` |
+| More DSLs: routes, beans, tests | `AppConfig.kt`, `CustomerControllerTest`, `PaymentControllerTest` |
 | Coroutines | `overview/OverviewController.kt` |
 
 The missing `api-key` failing at startup: `./gradlew bootTestRun --args='--spring.profiles.active=prod'`.

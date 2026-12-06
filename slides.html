@@ -209,39 +209,44 @@ Note:
 ## Tests: low risk, high learning
 <!-- .slide: class="dense" data-timing="90" -->
 
-```kotlin
-@WebMvcTest(CustomerController::class)
-class CustomerControllerTest(
-    val mockMvc: MockMvc,
-    @MockkBean val repository: CustomerRepository,
-) {
+```kotlin [|1|2|5|6|11|15|17-19]
+@E2ETest   // @SpringBootTest + RestTestClient + PostgreSQL in Testcontainers
+class CustomerE2ETest(val client: RestTestClient, val customers: CustomerRepository) {
+    @Test
+    fun `finds a stored customer`() {
+        val ada = customers.save(aCustomer())
+        assertEquals("Ada", client.getOk<CustomerDto>("/customers/{id}", ada.id!!).name)
+    }
+
     @Test
     fun `returns 404 when customer does not exist`() {
-        every { repository.findByIdOrNull(42) } returns null
-
-        mockMvc.get("/customers/42")
-            .andExpect { status { isNotFound() } }
+        client.get().uri("/customers/{id}", Long.MAX_VALUE).exchange().expectStatus().isNotFound()
     }
 }
+
+private fun aCustomer(name: String = "Ada", email: String? = null) = Customer(name, email)
+
+private inline fun <reified T : Any> RestTestClient.getOk(uri: String, vararg uriVariables: Any): T =
+    get().uri(uri, *uriVariables).exchange().expectStatus().isOk()
+        .expectBody<T>().returnResult().responseBody!!
 ```
 
-- Backtick names → readable test reports <!-- .element: class="fragment" -->
-- **MockK** (+ `springmockk`) instead of Mockito: handles `final`, objects, coroutines <!-- .element: class="fragment" -->
-- Constructor injection in tests, mocks included: no `@Autowired`, no `lateinit` <!-- .element: class="fragment" -->
-- Fixtures without builders: default args → `aCustomer(vip = true)` <!-- .element: class="fragment" -->
-
-<p class="muted small"><code>spring.test.constructor.autowire.mode=all</code> in <code>junit-platform.properties</code></p>
+- Nothing mocked: the test pins **behavior**, so it survives the Java → Kotlin conversion unchanged <!-- .element: class="fragment" -->
+- Constructor injection, fixtures with default args, `reified` extensions: no `@Autowired`, no builders <!-- .element: class="fragment" -->
 
 Note:
 ~1:30
 
 - Tests don't ship: the team learns Kotlin where mistakes are cheap
-- This test pins the 404 we'll fix in a few slides
-- `findByIdOrNull`: more on it soon
-- Fixture: `aCustomer(name = "Ada", vip = false)`
-- Boot 4: `@WebMvcTest` in `spring-boot-starter-webmvc-test`, new package
-- No `@Autowired`: `constructor.autowire.mode=all`
-- `@MockkBean` on a constructor `val`: keep the `val`
+- End to end: HTTP → controller → JPA → PostgreSQL; the controller can still be Java
+- A slice test with mocks would stub `findById` today and `findByIdOrNull` after the conversion: it changes with the code
+- `@E2ETest`: meta-annotation for `@SpringBootTest(RANDOM_PORT)`, `@AutoConfigureRestTestClient`, `@Import(TestcontainersConfiguration)`
+- `RestTestClient` is new in Spring Framework 7: same API for MockMvc or a running server
+- Fixture: `aCustomer(email = "ada@example.com")`, no builder class
+- `getOk`: `reified` keeps the type, no `ParameterizedTypeReference`; more in step 3
+- No `@Autowired`: `spring.test.constructor.autowire.mode=all` in `junit-platform.properties`
+- The 404 test pins the bug we'll meet in a few slides
+- Slice tests still have a place: MockK (+ `springmockk`) instead of Mockito, handles `final`, objects, coroutines
 - → "Tests are green. Now the data the service moves around."
 
 ---
@@ -359,7 +364,7 @@ Note:
 </script>
 </section>
 
-<!-- Null safety: three slides that auto-animate the same code block -->
+<!-- Null safety: two slides that auto-animate the same code block -->
 <section data-auto-animate data-timing="30">
 <p class="kicker">Step 3 · Services</p>
 <h2>Null safety meets Spring</h2>
@@ -373,19 +378,7 @@ fun find(@PathVariable id: Long): CustomerDto {
 <aside class="notes">~0:30<ul><li>Problem #1, converted line by line: same bug</li><li>The converter doesn't fix design</li></ul></aside>
 </section>
 
-<section data-auto-animate data-timing="30">
-<p class="kicker">Step 3 · Services</p>
-<h2>Null safety meets Spring</h2>
-<pre data-id="nullsafe"><code class="kotlin" data-trim data-line-numbers>
-@GetMapping("/customers/{id}")
-fun find(@PathVariable id: Long): CustomerDto? =
-    repository.findByIdOrNull(id)?.toDto()
-</code></pre>
-<p class="fragment small">→ <b>200 OK</b>, empty body. Our 404 test is red.</p>
-<aside class="notes">~0:30<ul><li><code>findByIdOrNull</code>: Spring Data extension</li><li><code>null</code> → 200 + empty body, not 404</li><li>The test from step 1 catches it</li></ul></aside>
-</section>
-
-<section data-auto-animate data-timing="30">
+<section data-auto-animate data-timing="45">
 <p class="kicker">Step 3 · Services</p>
 <h2>Null safety meets Spring</h2>
 <pre data-id="nullsafe"><code class="kotlin" data-trim data-line-numbers>
@@ -395,7 +388,8 @@ fun find(@PathVariable id: Long): ResponseEntity&lt;CustomerDto&gt; =
         ?.let { ResponseEntity.ok(it.toDto()) }
         ?: ResponseEntity.notFound().build()
 </code></pre>
-<aside class="notes">~0:30<ul><li>Null and 404 both explicit; test green</li><li>Q: <code>?: throw ResponseStatusException(NOT_FOUND)</code></li><li>Spring reads your nullability: <code>String?</code> = optional param</li><li>Kotlin reads Spring's: JSpecify, strict, generics included</li><li>→ "Where did <code>toDto()</code> come from?"</li></ul></aside>
+<p class="fragment small">First attempt, <code>fun find(id: Long): CustomerDto? = …</code> → <b>200 OK</b>, empty body. The 404 test from step 1 went red.</p>
+<aside class="notes">~0:45<ul><li><code>findByIdOrNull</code>: Spring Data extension</li><li>First attempt returned <code>CustomerDto?</code>: <code>null</code> → 200 + empty body, not 404; the e2e test caught it</li><li>Null and 404 both explicit; test green</li><li>Q: <code>?: throw ResponseStatusException(NOT_FOUND)</code></li><li>Spring reads your nullability: <code>String?</code> = optional param</li><li>Kotlin reads Spring's: JSpecify, strict, generics included</li><li>→ "Where did <code>toDto()</code> come from?"</li></ul></aside>
 </section>
 
 <section data-markdown data-separator="^---$">
@@ -427,38 +421,10 @@ Note:
 ~0:45
 
 - Same builder chain in every client → wrap once
+- Callback: `getOk` in the step 1 test is the same trick on `RestTestClient`
 - `private`: keeps auto-completion clean; `internal` if shared
 - Q: why not `@HttpExchange`? → HTTP service clients for whole APIs
 - Q: private inline + reified? → fine
-- → "Back to our tests: same trick"
-
----
-
-<p class="kicker">Step 3 · Services</p>
-
-## …and back in the tests
-<!-- .slide: data-timing="30" -->
-
-```kotlin
-private inline fun <reified T : Any> RestTestClient.getOk(
-    uri: String, vararg uriVariables: Any,
-): T =
-    get().uri(uri, *uriVariables)
-        .exchange()
-        .expectStatus().isOk()
-        .expectBody<T>()
-        .returnResult().responseBody!!
-
-val customer = client.getOk<CustomerDto>("/customers/{id}", 1)
-```
-
-`RestTestClient` is new in Spring Framework 7: `RestTestClient.bindTo(mockMvc).build()` <!-- .element: class="fragment small" -->
-
-Note:
-~0:30
-
-- exchange / expectStatus / expectBody in every test
-- Works with MockMvc or a running server
 - → "Next: the CSV import, the ugliest method in the service"
 
 ---
@@ -636,7 +602,7 @@ class AppConfig
 
 - `router { }`: functional endpoints in **MVC**, no annotations, routes in one place <!-- .element: class="fragment" -->
 - `BeanRegistrarDsl`: new in Spring 7, conditional beans as plain code <!-- .element: class="fragment" -->
-- MockMvc DSL: the one from step 1, request and expectations top to bottom <!-- .element: class="fragment" -->
+- MockMvc DSL for web slices: request and expectations top to bottom <!-- .element: class="fragment" -->
 
 Note:
 ~0:45
