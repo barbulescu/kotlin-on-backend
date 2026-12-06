@@ -376,11 +376,14 @@ app:
 
 Constructor binding + immutable + defaults. No `api-key` → **fails at startup**, not at 3 a.m. <!-- .element: class="fragment small" -->
 
+Java record: `@DefaultValue("5s") Duration timeout`, a default as a string. Kotlin: a real `Duration` <!-- .element: class="fragment small" -->
+
 Note:
 ~0:45
 
 - Problem #3 from the service: fixed
 - Enable with `@ConfigurationPropertiesScan`
+- Java records have no default values: `@DefaultValue` takes a string, the binder converts it; a typo shows up at startup, not in the IDE
 - No `${VAR}` in YAML: unset → literal text, app starts
 - Env `APP_PAYMENTS_APIKEY` (relaxed binding); missing → startup fails
 - → "And the swapped IDs?"
@@ -444,7 +447,8 @@ fun find(@PathVariable id: Long): ResponseEntity&lt;CustomerDto&gt; =
         ?: ResponseEntity.notFound().build()
 </code></pre>
 <p class="fragment small">First attempt, <code>fun find(id: Long): CustomerDto? = …</code> → <b>200 OK</b>, empty body. The 404 test from step 1 went red.</p>
-<aside class="notes">~0:45<ul><li><code>findByIdOrNull</code>: Spring Data extension</li><li>First attempt returned <code>CustomerDto?</code>: <code>null</code> → 200 + empty body, not 404; the e2e test caught it</li><li>Null and 404 both explicit; test green</li><li>Q: <code>?: throw ResponseStatusException(NOT_FOUND)</code></li><li>Spring reads your nullability: <code>String?</code> = optional param</li><li>Kotlin reads Spring's: JSpecify, strict, generics included</li><li>→ "Where did <code>toDto()</code> come from?"</li></ul></aside>
+<p class="fragment small">Spring reads <b>your</b> nullability: <code>@RequestParam email: String?</code> is optional, no <code>required = false</code><br />Spring Data too: <code>fun findByEmail(email: String): Customer?</code>, no <code>Optional</code></p>
+<aside class="notes">~0:45<ul><li><code>findByIdOrNull</code>: Spring Data extension</li><li>First attempt returned <code>CustomerDto?</code>: <code>null</code> → 200 + empty body, not 404; the e2e test caught it</li><li>Null and 404 both explicit; test green</li><li>Q: <code>?: throw ResponseStatusException(NOT_FOUND)</code></li><li>Optional param: same for a <code>T?</code> constructor parameter = optional bean</li><li>Derived query returning non-null <code>Customer</code> and finding nothing → <code>EmptyResultDataAccessException</code>, never a sneaky null</li><li>Kotlin reads Spring's: JSpecify, strict, generics included</li><li>→ "Where did <code>toDto()</code> come from?"</li></ul></aside>
 </section>
 
 <section data-markdown data-separator="^---$">

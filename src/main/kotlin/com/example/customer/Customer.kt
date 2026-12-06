@@ -15,4 +15,7 @@ class Customer(
     var id: Long? = null,
 )
 
-interface CustomerRepository : JpaRepository<Customer, Long>
+interface CustomerRepository : JpaRepository<Customer, Long> {
+    // Slide "Null safety meets Spring": a nullable return instead of Optional
+    fun findByEmail(email: String): Customer?
+}

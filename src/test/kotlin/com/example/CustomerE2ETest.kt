@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.client.RestTestClient
 import org.springframework.test.web.servlet.client.expectBody
 import java.math.BigDecimal
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 // Slide "Tests: low risk, high learning": nothing mocked, so it survives the Java → Kotlin conversion
 @E2ETest
@@ -40,6 +41,19 @@ class CustomerE2ETest(
         client.get().uri("/customers/{id}", Long.MAX_VALUE)
             .exchange()
             .expectStatus().isNotFound()
+    }
+
+    @Test
+    fun `email is an optional filter`() {
+        val grace = customers.save(aCustomer(name = "Grace", email = "grace.search@example.com"))
+
+        val byEmail = client.getOk<List<CustomerDto>>("/customers?email={email}", "grace.search@example.com")
+        val unknown = client.getOk<List<CustomerDto>>("/customers?email={email}", "nobody@example.com")
+        val all = client.getOk<List<CustomerDto>>("/customers")
+
+        assertEquals(listOf(grace.id), byEmail.map { it.id })
+        assertEquals(emptyList(), unknown)
+        assertTrue(all.any { it.id == grace.id })
     }
 
     @Test

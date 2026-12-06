@@ -25,6 +25,12 @@ class CustomerController(
             ?.let { ResponseEntity.ok(it.toDto()) }
             ?: ResponseEntity.notFound().build()
 
+    // Slide "Null safety meets Spring": String? makes the parameter optional, no required = false
+    @GetMapping("/customers")
+    fun search(@RequestParam email: String?): List<CustomerDto> =
+        if (email == null) repository.findAll().map { it.toDto() }
+        else listOfNotNull(repository.findByEmail(email)?.toDto())
+
     @PostMapping("/customers")
     fun create(@RequestBody customer: NewCustomer): ResponseEntity<CustomerDto> {
         val created = customers.create(customer)
