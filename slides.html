@@ -293,6 +293,61 @@ Note:
 
 - Records closed the gap
 - Still ahead: defaults, named args, `copy()`
+- → "Immutable fields. What about the lists inside them?"
+
+---
+
+<p class="kicker">Step 2 · DTOs &amp; config</p>
+
+## Read-only in the type
+<!-- .slide: class="dense" data-timing="45" -->
+
+<div class="cols">
+<div>
+
+```java
+List<OrderDto> orders = List.of(keyboard, mouse);
+orders.add(monitor);   // compiles
+                       // 💥 UnsupportedOperationException
+```
+
+</div>
+<div>
+
+```kotlin
+val orders = listOf(keyboard, mouse)   // List<OrderDto>
+orders.add(monitor)                    // ❌ compile error
+val more = orders + monitor            // new list
+```
+
+</div>
+</div>
+
+```kotlin
+val updated = overview.copy(recentOrders = overview.recentOrders + monitor)   // overview unchanged
+
+val report = buildList {               // mutable inside, read-only outside
+    add("Orders for ${overview.customer.name}")
+    overview.recentOrders.forEach { add("${it.item}: ${it.amount}") }
+}
+```
+
+- `List` vs `MutableList`: Java finds out on the call, Kotlin at compile time <!-- .element: class="fragment" -->
+- `val` by default; a `var` needs a reason, and detekt's `VarCouldBeVal` asks for it <!-- .element: class="fragment" -->
+
+Note:
+~0:45
+
+- Java has unmodifiable lists too, but every `java.util.List` has `add()`: a runtime property
+- Kotlin splits the interface: `List` has no mutators, `MutableList` does
+- Same theme as the five problems: runtime failure → compile error
+- `copy()` + `+`: change by making a new value
+- `buildList { }`: the one place mutation is fine, it can't leak
+- Caveat: read-only is a view, not a frozen copy; whoever holds the `MutableList` can still change it
+- At runtime it's still `java.util.List`: Java callers can call `add()`; Java's `List.of` in Kotlin is a platform type, `add()` compiles
+- Need a real guarantee? `kotlinx.collections.immutable`
+- Exception: JPA entities stay `var` (pitfalls slide)
+- Callback to the war story: `var` everywhere
 - → "Same idea for configuration, and it fixes the API key"
 
 ---

@@ -39,6 +39,7 @@ curl -X POST localhost:8080/payments -H 'Content-Type: application/json' -d '{"c
 | Kotlin next to Java | `build.gradle.kts` |
 | Tests: low risk, high learning | `CustomerE2ETest`, `E2ETest` |
 | Data classes, extensions | `customer/CustomerDto.kt` |
+| Read-only in the type | `overview/ImmutabilityTest` |
 | Type-safe configuration, value classes | `payment/Payments.kt` |
 | Null safety, checked exceptions | `customer/CustomerController.kt` |
 | Sealed results | `payment/PaymentController.kt` |
